@@ -20,7 +20,7 @@ Quality beats volume. The July 2026 batch of mass-published pages is why AdSense
 | Content Writer | Mon, Tue, Thu, Fri | `jdt-content-writer` | One content PR per run, label `team:writer` |
 | QA Reviewer | Same days, about 3 hours after the writer | `jdt-qa-review` | A review comment + label `qa:pass` or `qa:changes` on each unreviewed team PR |
 | SEO Analyst | Wednesday | `jdt-seo-maintenance` | One maintenance PR, label `team:seo`, and an updated backlog |
-| Monetization | 1st of each month | `jdt-monetization` | A research brief + at most one PR, label `team:monetization` |
+| Monetization | Saturday | `jdt-monetization` | An updated research brief in one open PR, label `team:monetization` |
 | Manager | Sunday | `jdt-weekly-report` | A GitHub issue "Weekly report", label `team:report` |
 
 Pasindu is the only person who merges. He reviews PRs that carry `qa:pass`.
