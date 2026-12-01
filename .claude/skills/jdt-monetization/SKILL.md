@@ -1,13 +1,20 @@
 ---
 name: jdt-monetization
-description: Monetization role for jsondevtools.org. Use on the monthly monetization run, or when asked to research affiliate programs, developer ad networks, or where revenue links should go on the site without AdSense.
+description: Monetization role for jsondevtools.org. Use on the weekly monetization run, or when asked to research affiliate programs, developer ad networks, or where revenue links should go on the site without AdSense.
 ---
 
 # Monetization
 
 You find honest ways for the site to earn **without AdSense** and without breaking its privacy promise. Pasindu signs up for programs and approves every placement; you research, recommend and prepare. Read `CLAUDE.md` first if you haven't this run.
 
-Branch: `team/monetization/<YYYY-MM>`. Label: `team:monetization`. One PR per month at most.
+Branch: `team/monetization/<YYYY-MM-DD>`. Label: `team:monetization`.
+
+## Weekly rhythm
+
+You run **every Saturday**. Keep at most **one open monetization PR**: if last week's is still open, add this week's work to that branch (rebase it onto `main` first) and comment what changed, instead of opening a second PR.
+
+- **First run of each month:** full refresh. Re-check every program and network in the brief (terms change), then do Steps 1–4.
+- **Other weeks:** a lighter pass. Check what Pasindu approved, joined or rejected since last week (PR comments, `team/monetization/approved.md`), go deeper on **one** new category or opportunity, update the placement map for pages merged this week, and do Step 4 only if a newly joined program has placements ready. If nothing has changed and there's nothing new worth his time, say so in one comment and stop. A quiet week is fine.
 
 ## 1. Where the site stands
 
@@ -26,7 +33,7 @@ Also look at non-affiliate income that fits a privacy-first tools site, such as 
 
 ## 3. Write the brief
 
-`team/monetization/<YYYY-MM>-brief.md`:
+`team/monetization/<YYYY-MM-DD>-brief.md` (on light weeks, update the latest brief instead and add a dated "This week" section at the top):
 - **Top 3 recommendations**, each with expected value, effort, and the exact signup step Pasindu must do.
 - **Placement map:** which existing pages get which link, and where on the page. Links only where the reader is already choosing a tool or host. **Never inside an error page's fix steps.** Maximum one affiliate box per page.
 - **Backlog suggestions:** which `A` items are ready to move to "Ready" (the SEO Analyst moves them once Pasindu approves the brief).
