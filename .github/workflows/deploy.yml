@@ -1,46 +1,57 @@
 name: Deploy to GitHub Pages
 
+# Pull requests only BUILD and CHECK the site. Only a push to main (that is,
+# a merged PR) deploys to jsondevtools.org. Before 2026-12-01 the deploy step
+# also ran on pull_request, which meant an unreviewed PR could go live.
+
 on:
   push:
     branches:
       - main
-      - master
   pull_request:
     branches:
       - main
-      - master
+  workflow_dispatch:
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  deploy:
+  check:
     runs-on: ubuntu-latest
-    
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    
     permissions:
       contents: read
-      pages: write
-      id-token: write
-
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Setup Pages
-        uses: actions/configure-pages@v4
-
       # Publish an allowlisted _site/ instead of the repo root. Uploading '.'
       # exposed .vs/ IDE databases, internal *.md planning docs and a PDF
-      # report on jsondevtools.org. The script also fails the deploy if a
-      # sitemap URL goes missing or an internal link breaks.
+      # report on jsondevtools.org. The script also fails if a sitemap URL
+      # goes missing or an internal link breaks.
       - name: Build publishable site
         run: python3 scripts/build_site.py
 
       - name: Upload artifact
+        if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v3
         with:
           path: '_site'
+
+  deploy:
+    needs: check
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - name: Setup Pages
+        uses: actions/configure-pages@v4
 
       - name: Deploy to GitHub Pages
         id: deployment
