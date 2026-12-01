@@ -194,6 +194,6 @@ Every code block has a Copy button, so **any block with one must be safe to past
 ## 12. Misc conventions
 
 - Author byline: `Pasindu Ishan`, linked to `../about.html`.
-- `google-adsense-account` meta + adsbygoogle script tag: `ca-pub-3477621730217949` (real ID, live site-wide since 2026-07-13).
+- **No AdSense.** The `google-adsense-account` meta and `adsbygoogle.js` loader were removed site-wide on 2026-12-01. Do not add them to new pages.
 - Bottom `.tool-cta` block: **All Error References** + a relevant tool + (when a Docker/off-moat page has no natural JSON-tool tie-in) link the errors hub + a relevant guide instead — "link a tool" is best-effort, not mandatory.
 - `Related Errors` / `Related Guides` sections at the very bottom, outside `<article>`, inside `<main>`.
