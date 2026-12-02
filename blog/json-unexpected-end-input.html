@@ -4,13 +4,12 @@
     <meta charset="UTF-8">
     <link rel="icon" type="image/svg+xml" href="../favicon.svg">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="'Unexpected end of JSON input' means your JSON is truncated or has unclosed brackets. The exact causes and fixes in JavaScript, fetch() and Python.">
-    <meta name="keywords" content="unexpected end of json input, syntaxerror unexpected end of json input, unexpected end of json input meaning, python unexpected end of json input, json parse error truncated, unclosed bracket json, fix json end of input">
+    <meta name="description" content="'Unexpected end of JSON input' means the parser ran out of text where a value was expected, usually an empty body. Fixes for fetch(), Node, Go and Python.">
     <meta name="author" content="Pasindu Ishan">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="https://jsondevtools.org/blog/json-unexpected-end-input.html">
-    <meta property="og:title" content="Unexpected End of JSON Input &ndash; What It Means and How to Fix It">
-    <meta property="og:description" content="Truncated responses, unclosed brackets, partial file writes &mdash; learn every cause of this error and how to find the missing piece.">
+    <meta property="og:title" content="Unexpected end of JSON input: what it means and how to fix it">
+    <meta property="og:description" content="In modern Node and Chrome this message almost always means an empty body, not broken JSON. Every real cause, verified output, and the fix for fetch(), Node, Go and Python.">
     <meta property="og:url" content="https://jsondevtools.org/blog/json-unexpected-end-input.html">
     <meta property="og:type" content="article">
     <meta name="twitter:card" content="summary_large_image">
@@ -18,7 +17,7 @@
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     <meta name="twitter:image" content="https://jsondevtools.org/og-image.png">
-    <title>Unexpected End of JSON Input &ndash; What It Means and How to Fix It</title>
+    <title>Unexpected end of JSON input: What It Means and How to Fix It</title>
     <link rel="stylesheet" href="../css/styles.css">
     <link rel="stylesheet" href="../css/dark-mode.css">
     <link rel="stylesheet" href="../css/blog.css">
@@ -33,7 +32,7 @@
       "itemListElement": [
         { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://jsondevtools.org/" },
         { "@type": "ListItem", "position": 2, "name": "Blog", "item": "https://jsondevtools.org/blog/" },
-        { "@type": "ListItem", "position": 3, "name": "Unexpected End of JSON Input", "item": "https://jsondevtools.org/blog/json-unexpected-end-input.html" }
+        { "@type": "ListItem", "position": 3, "name": "Unexpected end of JSON input", "item": "https://jsondevtools.org/blog/json-unexpected-end-input.html" }
       ]
     }
     </script>
@@ -41,11 +40,12 @@
     {
       "@context": "https://schema.org",
       "@type": "Article",
-      "headline": "Unexpected End of JSON Input – What It Means and How to Fix It",
-      "description": "Truncated responses, unclosed brackets, and partial file writes all cause this error. Learn how to find and fix the missing piece.",
+      "headline": "Unexpected end of JSON input: What It Means and How to Fix It",
+      "description": "In modern Node and Chrome, 'Unexpected end of JSON input' almost always means the parser was given an empty body. Every real cause with verified output, and the fix in fetch(), Node.js, Go and Python.",
+      "image": "https://jsondevtools.org/og-image.png",
       "author": { "@type": "Person", "name": "Pasindu Ishan", "url": "https://jsondevtools.org/about.html" },
       "datePublished": "2026-05-04",
-      "dateModified": "2026-10-10",
+      "dateModified": "2026-12-01",
       "publisher": { "@type": "Organization", "name": "JSON Dev Tools", "url": "https://jsondevtools.org/" }
     }
     </script>
@@ -57,22 +57,50 @@
         {
           "@type": "Question",
           "name": "What does 'Unexpected end of JSON input' mean?",
-          "acceptedAnswer": { "@type": "Answer", "text": "It means the JSON parser reached the end of the text before the document was complete — the JSON is cut off. Every open brace and bracket must be closed, and the last value must finish, before the string ends. When the parser runs out of characters while still expecting more, it throws this error. It is almost always truncated or incomplete data, not a syntax typo in the middle of the document." }
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "The JSON parser reached the end of the text at a point where it still needed a value. In current Node.js and Chrome that almost always means the input was empty or whitespace-only, for example a 204 response, a HEAD request or an empty file. It can also mean the text stopped right after a colon, an opening bracket or an array comma."
+          }
         },
         {
           "@type": "Question",
-          "name": "What causes 'Unexpected end of JSON input'?",
-          "acceptedAnswer": { "@type": "Answer", "text": "The JSON parser ran out of characters before finding a complete, valid JSON document. Common causes are: a truncated API response (network timeout or size limit), an unclosed bracket or brace in hand-written JSON, a partial file write that was interrupted, or copy-pasting only part of a JSON blob." }
-        },
-        {
-          "@type": "Question",
-          "name": "How do I find the unclosed bracket in JSON?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Paste the JSON into a JSON formatter with a tree view. The tree view renders each nested object and array as an expandable node, making it immediately obvious where a structure is left open. Alternatively, count the opening and closing braces — in valid JSON they must be equal for { } pairs and [ ] pairs." }
+          "name": "Why does my truncated JSON give a different error in Node or Chrome?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Current V8 reports where it stopped and what it expected, so a document cut off after a complete value gives messages such as \"Expected ',' or '}' after property value in JSON at position 6\" or \"Unterminated string in JSON at position 13\". If the position equals the length of the text, the data was truncated. Only cut-offs where a value was still expected produce \"Unexpected end of JSON input\"."
+          }
         },
         {
           "@type": "Question",
           "name": "Can an empty string cause 'Unexpected end of JSON input'?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Yes. Calling JSON.parse('') throws 'Unexpected end of JSON input' because an empty string is not valid JSON. This happens when an API returns an empty body (for example, a 204 No Content response) and your code tries to parse it. Always check that the response body is non-empty before parsing." }
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes. JSON.parse('') and JSON.parse(' ') both throw it, because an empty string is not a JSON document. Read the response or file as text first and only parse it when text.trim() is non-empty."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Why doesn't fetch throw an error for 4xx and 5xx responses?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "fetch() only rejects on network failures such as DNS errors, refused connections or CORS blocks. HTTP error statuses resolve normally, so you must check res.ok or res.status yourself before parsing. Libraries like Axios throw on 4xx and 5xx automatically, which is why this catches people who switch to fetch."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I call res.json() and res.text() on the same response?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. A response body can be read once. The second call throws a TypeError (\"body stream already read\" in Chrome, \"Body is unusable\" in Node), not \"Unexpected end of JSON input\". Call res.clone() before the first read if you need the body twice."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Why do I see 'unexpected end of JSON input' in lowercase?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "That is Go's encoding/json error, so it appears in Go programs and tools built with Go such as Grafana plugins and many CLIs. Go uses it for both empty and truncated input. Check the HTTP status and the body length before calling json.Unmarshal, and include the received bytes in your error message."
+          }
         }
       ]
     }
@@ -88,219 +116,346 @@
             <nav class="breadcrumb" aria-label="Breadcrumb">
                 <a href="/">Home</a> &rsaquo;
                 <a href="./">Blog</a> &rsaquo;
-                <span>Unexpected End of JSON Input</span>
+                <span>Unexpected end of JSON input</span>
             </nav>
-            <h1>Unexpected End of JSON Input &ndash; What It Means and How to Fix It</h1>
+            <h1>Unexpected end of JSON input: What It Means and How to Fix It</h1>
             <div class="article-meta-author">By <a href="../about.html">Pasindu Ishan</a> &middot; Senior Software Engineer, Data Streaming</div>
-            <div class="article-meta">Published May 2026 &middot; Updated July 2026 &middot; 5 min read</div>
+            <div class="article-meta">Published May 2026 &middot; Updated December 2026 &middot; 9 min read</div>
         </div>
     </header>
 
     <main>
         <article class="blog-article">
 
-
-            <p><code>SyntaxError: Unexpected end of JSON input</code> means the JSON parser reached the end of the string before finding a complete, valid JSON document. The JSON is cut off somewhere &mdash; a bracket never closed, the response was truncated, or you only pasted part of the data.</p>
-            <div style="background:var(--light-bg);border:1px solid var(--border-color);border-radius:8px;padding:1rem 1.5rem;margin:1.5rem 0;text-align:center;">
-                <p style="margin:0 0 0.75rem;"><strong>Try it directly in your browser:</strong></p>
-                <a href="../json-validator.html" class="btn btn-primary" style="display:inline-block;">Validate your JSON &rarr;</a>
+            <div style="background:var(--light-bg);border:1px solid var(--border-color);border-left:4px solid var(--primary-color);border-radius:8px;padding:1rem 1.5rem;margin:0 0 1.5rem;">
+                <p style="margin:0 0 0.5rem;"><strong>Quick answer</strong></p>
+                <ul style="margin:0;padding-left:1.25rem;">
+                    <li>In Node.js and Chrome this message almost always means the text you parsed was <strong>empty</strong> (a 204, a <code>HEAD</code> request, an empty 200, an empty file), not that your JSON has a typo. <a href="#empty-body">Fix 1</a>.</li>
+                    <li>Log <code>text.length</code> before parsing. If it is <code>0</code>, the problem is on the server or in the request, not in your parsing code.</li>
+                    <li>Truncated JSON in modern V8 usually gives a <em>different</em> message: <code>Expected ',' or '}' after property value in JSON at position N</code>. If <code>N</code> equals the text length, the data was cut off. <a href="#truncated">Fix 2</a>.</li>
+                    <li>In Go, lowercase <code>unexpected end of JSON input</code> means empty <em>or</em> truncated input. <a href="#go">Go section</a>.</li>
+                </ul>
             </div>
 
-
-            <h2>The four main causes</h2>
-
-            <h3>1. Truncated API response</h3>
-            <p>Network timeouts, response size limits, or streaming errors can cut off an API response mid-transfer. The beginning of the JSON is valid, but the document ends abruptly without all closing braces and brackets.</p>
+            <h2>The exact error</h2>
+            <p>The same failure has several wordings depending on the runtime and on whether it came from <code>JSON.parse()</code> or <code>Response.json()</code>. All of these were captured on the versions noted, except the Firefox line:</p>
             <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre>// Truncated &mdash; missing the closing ] and }
-{"users": [
-  {"id": 1, "name": "Alice"},
-  {"id": 2, "name": "Bob"
-</pre>
+<pre># Node.js 22.23 and Chrome 158 (V8): JSON.parse('') or JSON.parse('{"a":')
+SyntaxError: Unexpected end of JSON input
+
+# Chrome 158: res.json() on an empty response body
+SyntaxError: Failed to execute 'json' on 'Response': Unexpected end of JSON input
+
+# Chrome 158: res.json() on an opaque response from fetch(url, { mode: 'no-cors' })
+SyntaxError: Unexpected end of input
+
+# Go 1.24: json.Unmarshal on empty or truncated input
+unexpected end of JSON input
+
+# Firefox wording, as listed on MDN (not runtime-verified here)
+SyntaxError: JSON.parse: unexpected end of data</pre>
             </div>
-            <p>To diagnose: log the raw response text before parsing. Check the final characters &mdash; if they don't end with a complete JSON value (<code>}</code>, <code>]</code>, a quoted string, a number, <code>true</code>, <code>false</code>, or <code>null</code>), the response was cut.</p>
+            <p>The parser reached the end of the text at a point where it still needed a value. In V8 (Node.js and Chrome) that happens when the input is empty or whitespace-only, or when it stops right after a <code>[</code>, a <code>:</code>, an array comma, or partway through <code>true</code>/<code>false</code>/<code>null</code>. By far the most common real-world trigger is parsing an HTTP response or file that has no body at all.</p>
 
-            <h3>2. Unclosed brackets or braces in hand-written JSON</h3>
-            <p>When editing JSON manually, it's easy to open a brace or bracket and forget to close it, especially in deeply nested structures.</p>
-            <div class="code-block">
-                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre>// Missing closing } for the "address" object and } for the outer object
-{
-  "name": "Alice",
-  "address": {
-    "city": "London",
-    "postcode": "SW1A 1AA"
-
-</pre>
+            <h2>Which situation are you in?</h2>
+            <div style="overflow-x:auto;">
+            <table>
+                <thead>
+                    <tr><th>What you were doing</th><th>Most likely cause</th><th>Go to</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td><code>res.json()</code> after a <code>DELETE</code>, <code>PUT</code> or <code>HEAD</code></td><td>The server sent 204 No Content, or a 200 with no body</td><td><a href="#empty-body">Fix 1</a></td></tr>
+                    <tr><td><code>JSON.parse(fs.readFileSync(...))</code></td><td>The file is zero bytes, often after an interrupted write</td><td><a href="#empty-body">Fix 1</a>, <a href="#truncated">Fix 2</a></td></tr>
+                    <tr><td>Parsing a large or streamed response</td><td>Body cut short by a wrong <code>Content-Length</code>, a proxy limit or a stream that closed early</td><td><a href="#truncated">Fix 2</a></td></tr>
+                    <tr><td><code>fetch()</code> with <code>mode: 'no-cors'</code></td><td>The response is opaque; your code is not allowed to read its body</td><td><a href="#in-fetch">Fix 3</a></td></tr>
+                    <tr><td>A Go program, Grafana plugin or CLI tool prints it in lowercase</td><td><code>encoding/json</code> got empty or cut-off bytes</td><td><a href="#go">Go section</a></td></tr>
+                    <tr><td>You see <code>Unexpected token '&lt;'</code> instead</td><td>The body is HTML, not empty: a different error</td><td><a href="json-unexpected-token.html">Unexpected token &lt; in JSON</a></td></tr>
+                </tbody>
+            </table>
             </div>
-            <p>The parser reads the entire string, reaches the end, and realises it's still waiting for the closing tokens it expected.</p>
 
-            <h3>3. Parsing an empty string</h3>
-            <p>A 204 No Content API response, or an endpoint that returns nothing on success, gives you an empty body. Calling <code>JSON.parse('')</code> throws "Unexpected end of JSON input" because an empty string is not valid JSON.</p>
+            <h2>Why modern Node and Chrome rarely say this for truncated JSON</h2>
+            <p>Most explanations of this error say it means "your JSON is truncated or has an unclosed bracket." That was a reasonable summary for older JavaScript engines. Current V8 reports the position and what it expected instead, so a document that is cut off after a complete value gets a more specific message. This is the output of <code>JSON.parse()</code> on Node.js 22.23.5 (V8 12.4); Chromium 158 printed identical messages:</p>
             <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre>// This throws:
-JSON.parse('');  // SyntaxError: Unexpected end of JSON input
+<pre>""                                -&gt; SyntaxError: Unexpected end of JSON input
+"   "                             -&gt; SyntaxError: Unexpected end of JSON input
+"["                               -&gt; SyntaxError: Unexpected end of JSON input
+"[1,"                             -&gt; SyntaxError: Unexpected end of JSON input
+"{\"a\":"                         -&gt; SyntaxError: Unexpected end of JSON input
+"tru"                             -&gt; SyntaxError: Unexpected end of JSON input
+"{"                               -&gt; SyntaxError: Expected property name or '}' in JSON at position 1 (line 1 column 2)
+"{\"a\":1"                        -&gt; SyntaxError: Expected ',' or '}' after property value in JSON at position 6 (line 1 column 7)
+"[1,2"                            -&gt; SyntaxError: Expected ',' or ']' after array element in JSON at position 4 (line 1 column 5)
+"{\"users\": [{\"id\": 1}"        -&gt; SyntaxError: Expected ',' or ']' after array element in JSON at position 20 (line 1 column 21)
+"{\"name\": \"Ali"                -&gt; SyntaxError: Unterminated string in JSON at position 13 (line 1 column 14)</pre>
+            </div>
+            <p>Two practical consequences follow. First, if you are on a current runtime and you see exactly <code>Unexpected end of JSON input</code>, check for an empty input before you go hunting for a missing bracket. Second, if you see <code>Expected ',' or '}'</code>, <code>Expected ',' or ']'</code> or <code>Unterminated string</code> and the position equals the length of the text, that is truncation too, just reported differently. Older Node and Chrome versions used fewer, more generic messages, which is why older answers online show this string for any cut-off document. The outputs on this page were not re-checked on those older versions.</p>
 
-// Guard against empty responses:
+            <h2 id="empty-body">Fix 1: the body or file is empty</h2>
+            <p>A <code>204 No Content</code> response has no body by definition, and so does any response to a <code>HEAD</code> request. Many APIs also return <code>200</code> with an empty body from <code>DELETE</code> or <code>PUT</code> endpoints. Calling <code>res.json()</code> on any of them fails. Captured against a local test server:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre># Node.js 22.23.5 (built-in fetch, undici 6.29)
+204, res.json()            -&gt; SyntaxError: Unexpected end of JSON input
+200 empty body, res.json() -&gt; SyntaxError: Unexpected end of JSON input
+HEAD request, res.json()   -&gt; SyntaxError: Unexpected end of JSON input
+
+# Chromium 158
+204, res.json()            -&gt; SyntaxError: Failed to execute 'json' on 'Response': Unexpected end of JSON input</pre>
+            </div>
+            <p>The fix is to read the body once as text, and only parse it when there is something to parse:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre>const res = await fetch('/api/items/42', { method: 'DELETE' });
+if (!res.ok) throw new Error(`HTTP ${res.status}`);
+
 const text = await res.text();
-const data = text ? JSON.parse(text) : null;</pre>
+const data = text.trim() ? JSON.parse(text) : null;   // null for 204 / empty 200</pre>
             </div>
-
-            <h3>4. Partial file write</h3>
-            <p>If a process writing a JSON file crashes or is interrupted mid-write, the file will be incomplete. Reading and parsing an incomplete JSON file produces this error. Always write JSON files atomically: write to a temporary file, then rename it to the target filename, so readers never see a partial write.</p>
-
-            <h2>How to find the unclosed bracket</h2>
-            <p>For large JSON blobs, finding the missing bracket manually is tedious. The fastest approach is to paste the JSON into the <a href="../formatter.html">JSON Formatter</a>. The tree view renders each nested object and array as a collapsible node. A structure that's open but never closed will be visible in the tree as an empty or incomplete branch.</p>
-
-            <p>You can also count brackets programmatically to identify the imbalance:</p>
+            <p>The <a href="../http-status/204.html">204 No Content reference</a> covers when servers send it and why clients should expect it. The same applies to files: <code>fs.readFileSync()</code> on a zero-byte file returns <code>''</code>, and parsing that produces the identical error.</p>
             <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre>function countBrackets(json) {
-    let braces = 0, brackets = 0;
-    let inString = false;
+<pre>const fs = require('fs');
+const raw = fs.readFileSync('config.json', 'utf8');
+// with an empty config.json, JSON.parse(raw) throws:
+//   SyntaxError: Unexpected end of JSON input
+const config = raw.trim() ? JSON.parse(raw) : {};</pre>
+            </div>
 
-    for (let i = 0; i &lt; json.length; i++) {
-        const char = json[i];
-        // Track strings to skip brackets inside them
-        if (char === '"' && json[i - 1] !== '\\') inString = !inString;
-        if (inString) continue;
+            <h2 id="truncated">Fix 2: the JSON was cut off</h2>
+            <p>Truncation has three usual sources: a process that crashed halfway through writing a file, a stream or proxy that closed early, and a server that sends the wrong <code>Content-Length</code>. The last one is easy to miss. If a Node server sets <code>Content-Length</code> from <code>body.length</code> (characters) instead of <code>Buffer.byteLength(body)</code> (bytes), every non-ASCII character makes the header too small, and the client silently stops reading early. Reproduced on Node.js 22.23.5:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre>body.length = 30  Buffer.byteLength = 32
+received: "{\"city\":\"Malmö\",\"note\":\"café"
+SyntaxError: Unterminated string in JSON at position 28 (line 1 column 29)</pre>
+            </div>
+            <p>There is no network error here. The client got exactly the number of bytes it was promised, and the last two never arrived. Set the header from the byte length, or let your framework set it. A connection that actually drops mid-body behaves differently: Node's <code>fetch</code> rejects with <code>TypeError: terminated</code> and Chromium with <code>TypeError: Failed to fetch</code>, before any JSON parsing happens.</p>
+            <p>For files, write atomically so a reader never sees a half-written document. Write to a temporary file in the same directory, then rename it over the target. On Linux and macOS, a rename within one filesystem replaces the file in a single step:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre>const fs = require('fs');
 
-        if (char === '{') braces++;
-        if (char === '}') braces--;
-        if (char === '[') brackets++;
-        if (char === ']') brackets--;
-    }
-
-    return { unclosedBraces: braces, unclosedBrackets: brackets };
+function writeJsonAtomic(file, value) {
+  const tmp = `${file}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(value, null, 2));
+  fs.renameSync(tmp, file);   // readers see the old file or the new one, never half of it
 }
 
-// Example:
-countBrackets('{"name": "Alice", "scores": [1, 2');
-// { unclosedBraces: 1, unclosedBrackets: 1 }</pre>
+writeJsonAtomic('config.json', { port: 8080 });</pre>
             </div>
-
-            <h2 id="in-fetch">Two more causes that only happen in <code>fetch()</code></h2>
-
-            <p>The four causes above are about the JSON itself being incomplete. When the error comes out of a <code>fetch()</code> call there are two further possibilities, and in both the JSON was never the problem &mdash; <code>res.json()</code> was handed an empty body.</p>
-
-            <h3>You already read the response body</h3>
-
-            <p>A <code>Response</code> body is a readable stream, and a stream can only be consumed once. The usual way to trip over this is adding a debug log: <code>res.text()</code> drains the stream, and the <code>res.json()</code> that follows reads nothing and throws.</p>
-
+            <p>To see where a document stops, paste it into the <a href="../formatter.html">JSON Formatter</a>, or run this scanner, which tracks strings and escapes so brackets inside values are ignored:</p>
             <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre><code>// ❌ the log consumes the stream; res.json() then gets an empty body
-// fetch('/api/data').then(res =&gt; {
-//     res.text().then(t =&gt; console.log('raw:', t));
-//     return res.json();                 // SyntaxError: Unexpected end of JSON input
-// });
+<pre>function findUnclosed(text) {
+  const stack = [];
+  let inString = false, escaped = false;
+  for (let i = 0; i &lt; text.length; i++) {
+    const ch = text[i];
+    if (inString) {
+      if (escaped) escaped = false;
+      else if (ch === '\\') escaped = true;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') inString = true;
+    else if (ch === '{' || ch === '[') stack.push({ ch, i });
+    else if (ch === '}' || ch === ']') stack.pop();
+  }
+  return { inString, unclosed: stack.map(s =&gt; `${s.ch} at position ${s.i}`) };
+}
 
-// ✅ read once, then work from the text
-const res  = await fetch('/api/data');
-const text = await res.text();
-console.log('raw:', text);
-const data = text ? JSON.parse(text) : null;
-
-// ✅ or clone before reading, if you genuinely need both
-const res2 = await fetch('/api/data');
-const data2 = await res2.clone().json();
-console.log('raw:', await res2.text());</code></pre>
+findUnclosed('{"name": "Alice", "scores": [1, 2');
+// { inString: false, unclosed: [ '{ at position 0', '[ at position 28' ] }
+findUnclosed('{"name": "Ali');
+// { inString: true, unclosed: [ '{ at position 0' ] }</pre>
             </div>
 
-            <p>This has its own reference if you want the longer version: <a href="../errors/response-body-already-read.html">Failed to execute 'json' on 'Response': body stream already read</a>.</p>
+            <h2 id="in-fetch">Fix 3: a <code>no-cors</code> request gave you an opaque response</h2>
+            <p>Adding <code>mode: 'no-cors'</code> is a common attempt to make a CORS error go away. It does stop the request from failing, but the browser hands your code an <em>opaque</em> response: <code>type</code> is <code>"opaque"</code>, <code>status</code> is <code>0</code>, and the body reads as empty. In Chromium 158 the result is a slightly different message from the usual one:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre>// Chromium 158, cross-origin server that sends no CORS header:
 
-            <h3>A cross-origin request failed before it returned anything</h3>
+// await fetch('http://localhost:8802/json');
+//   TypeError: Failed to fetch
 
-            <p>When a cross-origin <code>fetch()</code> fails CORS, the browser hands your code an error or an opaque response rather than the server's actual reply, so there is no body to parse. The giveaway is that the real explanation is in the browser console as a CORS policy message, not in the exception you caught.</p>
+// ❌ "fixing" it with no-cors:
+// const res = await fetch('http://localhost:8802/json', { mode: 'no-cors' });
+// res.type === 'opaque', res.status === 0
+// await res.json();
+//   SyntaxError: Unexpected end of input</pre>
+            </div>
+            <p><code>no-cors</code> can never give you readable JSON. Remove it and fix the server's headers instead: <a href="../errors/cors-no-access-control-allow-origin.html">No 'Access-Control-Allow-Origin' header is present</a> covers the plain case, and <a href="../errors/cors-preflight-does-not-pass-access-control-check.html">Response to preflight request doesn't pass access control check</a> covers requests with custom headers or methods. If you don't control the API, call it from your own server.</p>
 
-            <p>Check the console before you touch the parsing code &mdash; a message naming <code>Access-Control-Allow-Origin</code> means the fix belongs on the server, and <a href="../errors/cors-no-access-control-allow-origin.html">No 'Access-Control-Allow-Origin' header is present</a> covers it. If the console instead complains about the preflight, see <a href="../errors/cors-preflight-does-not-pass-access-control-check.html">Response to preflight request doesn't pass access control check</a>.</p>
+            <h2>Three fetch problems that are often blamed on this error</h2>
+            <p>Several guides list the following as causes of "Unexpected end of JSON input". In current Node and Chrome each one throws a different error, which is worth knowing so you search for the right fix:</p>
+            <ul>
+                <li><strong>The server returned an HTML error page.</strong> The body is not empty, so the parser fails on the first character: <code>SyntaxError: Unexpected token '&lt;', "&lt;!DOCTYPE "... is not valid JSON</code>. See <a href="json-unexpected-token.html">Unexpected token &lt; in JSON at position 0</a> and <a href="api-returning-html-instead-of-json.html">why an API returns HTML instead of JSON</a>.</li>
+                <li><strong>The body was read twice</strong>, for example a debug <code>res.text()</code> followed by <code>res.json()</code>. Chromium throws <code>TypeError: Failed to execute 'json' on 'Response': body stream already read</code>; Node throws <code>TypeError: Body is unusable: Body has already been read</code>. See <a href="../errors/response-body-already-read.html">body stream already read</a>. Use <code>res.clone()</code> if you really need both.</li>
+                <li><strong>The connection dropped mid-transfer.</strong> <code>fetch()</code> rejects with a <code>TypeError</code> (<a href="../errors/failed-to-fetch.html">Failed to fetch</a> in Chromium, <code>terminated</code> in Node) rather than handing a partial body to the parser.</li>
+            </ul>
 
-            <h2>The same error in Python</h2>
-            <p>&ldquo;Unexpected end of JSON input&rdquo; is the JavaScript/Node wording. Python's <code>json</code> module raises the same underlying problem &mdash; a JSON document that ends too soon &mdash; but with a different message depending on <em>where</em> it was cut off:</p>
+            <h2 id="go">The same error in Go</h2>
+            <p>The lowercase form comes from Go's <code>encoding/json</code>. That is why it shows up in tools written in Go, such as Grafana and many command-line tools. Unlike V8, Go uses this one message for <em>every</em> kind of truncation. Output from Go 1.24.7:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre>json.Unmarshal("")              -&gt; unexpected end of JSON input
+json.Unmarshal("{")             -&gt; unexpected end of JSON input
+json.Unmarshal(`{"a":1`)        -&gt; unexpected end of JSON input
+json.Unmarshal(`{"name": "Ali`) -&gt; unexpected end of JSON input
+json.Unmarshal(`{"a":1} x`)     -&gt; invalid character 'x' after top-level value
+
+json.NewDecoder(r).Decode, empty input     -&gt; EOF
+json.NewDecoder(r).Decode, `{"a":1`        -&gt; unexpected EOF</pre>
+            </div>
+            <p>If you use a <code>json.Decoder</code> you get <code>EOF</code> / <code>unexpected EOF</code> instead, so the two messages point at the same problem. The usual Go cause is decoding <code>resp.Body</code> without checking the status code first, so a 204, a 503 with no body, or a cut-off reply goes straight into <code>Unmarshal</code>. Check the status and the length, and include the bytes in the error so the next failure explains itself:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre>func getUser(url string) (*User, error) {
+	resp, err := http.Get(url)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("GET %s: status %d: %.200s", url, resp.StatusCode, body)
+	}
+	if len(body) == 0 {
+		return nil, fmt.Errorf("GET %s: empty body", url)
+	}
+	var u User
+	if err := json.Unmarshal(body, &amp;u); err != nil {
+		return nil, fmt.Errorf("GET %s: %w (got %d bytes: %.200q)", url, err, len(body), body)
+	}
+	return &amp;u, nil
+}</pre>
+            </div>
+            <p>Against a test server that returns <code>{"id": 7</code>, that prints <code>unexpected end of JSON input (got 8 bytes: "{\"id\": 7")</code>, which tells you immediately that the server, not your struct, is the problem. If the bytes are complete but the types don't match, you'll get a different error: <a href="../errors/go-json-cannot-unmarshal.html">json: cannot unmarshal X into Go value of type Y</a>.</p>
+
+            <h2>The same problem in Python</h2>
+            <p>Python's <code>json</code> module never uses the phrase "end of input"; it names what it expected instead. Output from Python 3.13.18:</p>
             <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
 <pre>import json
 
-# empty or whitespace-only body:
 json.loads("")
 # json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)
 
-# truncated mid-structure:
 json.loads('{"users": [{"id": 1}')
-# json.decoder.JSONDecodeError: Expecting ',' delimiter: line 1 column 20 (char 19)
+# json.decoder.JSONDecodeError: Expecting ',' delimiter: line 1 column 21 (char 20)
 
-# cut off inside a string:
 json.loads('{"name": "Ali')
 # json.decoder.JSONDecodeError: Unterminated string starting at: line 1 column 10 (char 9)</pre>
             </div>
-            <p>So the fix is identical &mdash; find where the JSON was truncated &mdash; but the message you search for differs. If you're on Python, the two you'll hit most are <a href="../errors/jsondecodeerror-expecting-value.html">Expecting value: line 1 column 1 (char 0)</a> (usually an empty response) and <a href="../errors/jsondecodeerror-unterminated-string.html">Unterminated string starting at</a> (a response cut off mid-value). Guard the same way: check the body is non-empty before calling <code>json.loads()</code>.</p>
+            <p>The empty-body case is <a href="../errors/jsondecodeerror-expecting-value.html">Expecting value: line 1 column 1 (char 0)</a>, and a body cut off inside a string is <a href="../errors/jsondecodeerror-unterminated-string.html">Unterminated string starting at</a>. Guard the same way: check the status and that the body is non-empty before calling <code>json.loads()</code>.</p>
 
-            <h2>Validating before parsing</h2>
-            <p>Use the <a href="../json-validator.html">JSON Validator</a> to check any JSON before you parse it in production. The validator reports the exact line and character position of the error, which is far more useful than the generic "unexpected end of input" message from most runtimes.</p>
-
-            <h2>Defensive parsing in production code</h2>
+            <h2>A fetch wrapper that never hits this error blind</h2>
+            <p>This reads the body once, treats an empty success as <code>null</code>, and turns HTML or error responses into a message that includes what the server actually sent:</p>
             <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre>async function safeParseResponse(res) {
-    const text = await res.text();
+<pre>async function fetchJSON(url, options) {
+  const res = await fetch(url, options);
+  const text = await res.text();                      // read the body exactly once
 
-    if (!text || !text.trim()) {
-        return null; // Empty response &mdash; not an error, just nothing to parse
-    }
-
-    try {
-        return JSON.parse(text);
-    } catch (err) {
-        console.error('Failed to parse JSON response:', err.message);
-        console.error('Response body (first 500 chars):', text.slice(0, 500));
-        throw err;
-    }
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status} from ${url}: ${text.slice(0, 200)}`);
+  }
+  if (!text.trim()) {
+    return null;                                      // 204, HEAD, or an empty 200
+  }
+  const type = res.headers.get('content-type') || '';
+  if (!type.includes('json')) {
+    throw new Error(`Expected JSON from ${url}, got ${type || 'no content-type'}: ${text.slice(0, 200)}`);
+  }
+  return JSON.parse(text);
 }</pre>
             </div>
+            <p>Run against the same test server on Node.js 22.23.5, it returned <code>{ ok: true }</code> for a normal response, <code>null</code> for both the 204 and the empty 200, and threw <code>Expected JSON from http://localhost:8801/html, got text/html: &lt;!DOCTYPE html&gt;...</code> for the HTML page. For more patterns, see <a href="json-parse-error-handling.html">JSON.parse error handling</a>.</p>
+
+            <h2>Debugging checklist</h2>
+            <ul style="list-style:none;padding-left:0;">
+                <li>&#10003; Log <code>text.length</code> and the first 200 characters before parsing. Zero length means Fix 1.</li>
+                <li>&#10003; Check the status code: 204 and <code>HEAD</code> responses never have a body</li>
+                <li>&#10003; Check DevTools &rarr; Network &rarr; the request &rarr; Response tab, and confirm it isn't empty or HTML</li>
+                <li>&#10003; Look for <code>mode: 'no-cors'</code> in the request options and remove it</li>
+                <li>&#10003; If the message has a position, compare it to the text length; equal means truncation</li>
+                <li>&#10003; On the server, set <code>Content-Length</code> from the byte length, not the string length</li>
+                <li>&#10003; For files, check the size on disk and switch to write-then-rename</li>
+                <li>&#10003; In Go, check <code>resp.StatusCode</code> and <code>len(body)</code> before <code>json.Unmarshal</code></li>
+            </ul>
 
             <section class="faq-section">
                 <h2>Frequently Asked Questions</h2>
                 <details>
                     <summary>What does 'Unexpected end of JSON input' mean?</summary>
-                    <p>It means the JSON parser reached the end of the text before the document was complete &mdash; the JSON is cut off. Every open brace and bracket must be closed, and the last value must finish, before the string ends. When the parser runs out of characters while still expecting more, it throws this error. It is almost always truncated or incomplete data, not a syntax typo in the middle of the document.</p>
+                    <p>The JSON parser reached the end of the text at a point where it still needed a value. In current Node.js and Chrome that almost always means the input was empty or whitespace-only, for example a 204 response, a HEAD request or an empty file. It can also mean the text stopped right after a colon, an opening bracket or an array comma.</p>
                 </details>
                 <details>
-                    <summary>What causes 'Unexpected end of JSON input'?</summary>
-                    <p>The JSON parser ran out of characters before finding a complete, valid JSON document. Common causes are: a truncated API response (network timeout or size limit), an unclosed bracket or brace in hand-written JSON, a partial file write that was interrupted, or copy-pasting only part of a JSON blob.</p>
-                </details>
-                <details>
-                    <summary>How do I find the unclosed bracket in JSON?</summary>
-                    <p>Paste the JSON into a JSON formatter with a tree view. The tree view renders each nested object and array as an expandable node, making it immediately obvious where a structure is left open. Alternatively, count the opening and closing braces &mdash; in valid JSON they must be equal for <code>{ }</code> pairs and <code>[ ]</code> pairs.</p>
+                    <summary>Why does my truncated JSON give a different error in Node or Chrome?</summary>
+                    <p>Current V8 reports where it stopped and what it expected, so a document cut off after a complete value gives messages such as "Expected ',' or '}' after property value in JSON at position 6" or "Unterminated string in JSON at position 13". If the position equals the length of the text, the data was truncated. Only cut-offs where a value was still expected produce "Unexpected end of JSON input".</p>
                 </details>
                 <details>
                     <summary>Can an empty string cause 'Unexpected end of JSON input'?</summary>
-                    <p>Yes. Calling <code>JSON.parse('')</code> throws "Unexpected end of JSON input" because an empty string is not valid JSON. This happens when an API returns an empty body (for example, a 204 No Content response) and your code tries to parse it. Always check that the response body is non-empty before parsing.</p>
+                    <p>Yes. JSON.parse('') and JSON.parse('   ') both throw it, because an empty string is not a JSON document. Read the response or file as text first and only parse it when text.trim() is non-empty.</p>
+                </details>
+                <details>
+                    <summary>Why doesn't fetch throw an error for 4xx and 5xx responses?</summary>
+                    <p>fetch() only rejects on network failures such as DNS errors, refused connections or CORS blocks. HTTP error statuses resolve normally, so you must check res.ok or res.status yourself before parsing. Libraries like Axios throw on 4xx and 5xx automatically, which is why this catches people who switch to fetch.</p>
+                </details>
+                <details>
+                    <summary>Can I call res.json() and res.text() on the same response?</summary>
+                    <p>No. A response body can be read once. The second call throws a TypeError ("body stream already read" in Chrome, "Body is unusable" in Node), not "Unexpected end of JSON input". Call res.clone() before the first read if you need the body twice.</p>
+                </details>
+                <details>
+                    <summary>Why do I see 'unexpected end of JSON input' in lowercase?</summary>
+                    <p>That is Go's encoding/json error, so it appears in Go programs and tools built with Go such as Grafana plugins and many CLIs. Go uses it for both empty and truncated input. Check the HTTP status and the body length before calling json.Unmarshal, and include the received bytes in your error message.</p>
                 </details>
             </section>
 
-            <section class="related-tools">
-            <h2>Related Tools</h2>
+            <h2>References</h2>
             <ul>
-                                <li><a href="../json-validator.html">JSON Validator</a></li>
-                <li><a href="../formatter.html">JSON Formatter</a></li>
+                <li><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Errors/json_bad_parse" target="_blank" rel="noopener">SyntaxError: JSON.parse: bad parsing</a> (MDN Web Docs)</li>
+                <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Response/json" target="_blank" rel="noopener">Response: json() method</a> (MDN Web Docs)</li>
+                <li><a href="https://pkg.go.dev/encoding/json#Unmarshal" target="_blank" rel="noopener">encoding/json: func Unmarshal</a> (Go standard library)</li>
             </ul>
-        </section>
-        <section class="related-articles">
-            <h2>Related Articles</h2>
-            <ul>
-                <li><a href="json-unexpected-token.html">Unexpected token &lt; in JSON at position 0 &ndash; Cause and Fix</a></li>
-                <li><a href="json-trailing-comma.html">JSON Trailing Comma Error &ndash; Why It Happens and How to Remove It</a></li>
-                <li><a href="10-json-errors.html">10 JSON Errors I See Every Week</a></li>
-            </ul>
-        </section>
 
-
-            <div class="article-cta">
-                <p>Ready to validate your json?</p>
-                <a href="../json-validator.html" class="btn btn-primary">Open JSON Validator &rarr;</a>
+            <div class="tool-cta">
+                <h3>See exactly where your JSON stops</h3>
+                <p>Paste the raw response or file into the formatter to see whether it is valid JSON and where it breaks. Nothing you paste leaves your browser.</p>
+                <div style="display:flex;gap:0.5rem;flex-wrap:wrap;justify-content:center;">
+                    <a href="../formatter.html" class="btn btn-primary">JSON Formatter</a>
+                    <a href="../json-validator.html" class="btn">JSON Validator</a>
+                    <a href="../errors.html" class="btn">All Error References</a>
+                </div>
             </div>
+
+            <section class="related-tools">
+                <h2>Related Tools</h2>
+                <ul>
+                    <li><a href="../json-validator.html">JSON Validator</a></li>
+                    <li><a href="../formatter.html">JSON Formatter</a></li>
+                </ul>
+            </section>
+            <section class="related-articles">
+                <h2>Related Articles</h2>
+                <ul>
+                    <li><a href="json-unexpected-token.html">Unexpected token &lt; in JSON at position 0 &ndash; Cause and Fix</a></li>
+                    <li><a href="api-returning-html-instead-of-json.html">Why is my API returning HTML instead of JSON?</a></li>
+                    <li><a href="json-parse-error-handling.html">JSON.parse error handling &ndash; try/catch patterns and safe parsing</a></li>
+                    <li><a href="../errors/response-body-already-read.html">Failed to execute 'json' on 'Response': body stream already read</a></li>
+                    <li><a href="../errors/unexpected-non-whitespace-after-json.html">Unexpected non-whitespace character after JSON data</a> &mdash; the opposite: too much data, not too little</li>
+                    <li><a href="json-trailing-comma.html">JSON Trailing Comma Error &ndash; Why It Happens and How to Remove It</a></li>
+                    <li><a href="10-json-errors.html">10 JSON Errors I See Every Week</a></li>
+                </ul>
+            </section>
 
             <div class="author-bio">
                 <strong>About the author</strong>
@@ -337,4 +492,3 @@ json.loads('{"name": "Ali')
     </script>
 </body>
 </html>
-
