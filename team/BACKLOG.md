@@ -10,40 +10,45 @@ Seeded on 2026-12-01 from the open items in `PHASE_7_PROPOSAL.md` and `PHASE_8_P
 
 ## Ready (in priority order)
 
+Last re-prioritised by the SEO Analyst on 2026-12-02. Items marked *claimed* already have an open PR; the writer skips them.
+
 Fix the existing pages first. Thin and duplicate pages are the "low value content" signal that hurt the site, and fixing them helps every page.
 
-1. **O01:** Consolidate the duplicate *Unexpected end of JSON input* pages: `blog/json-unexpected-end-input.html` and `blog/fetch-unexpected-end-json-input.html` target the same string. Pick the stronger one as canonical, merge the other's unique content into it, and point the weaker one at it with a canonical tag. Fix FAQ parity on `json-unexpected-end-input.html` (it once had FAQ schema with no visible FAQs).
-2. **O02:** Make `blog/json-unexpected-token.html` own the modern V8 strings `Unexpected token '<', "<!DOCTYPE"... is not valid JSON` and `Unexpected token < in JSON at position 0` (the "API returned HTML" case). `blog/json-parse-unexpected-token-o.html` keeps the separate `o` variant. No new page.
+1. **O01** *(claimed: PR #5)*: Consolidate the duplicate *Unexpected end of JSON input* pages: `blog/json-unexpected-end-input.html` and `blog/fetch-unexpected-end-json-input.html` target the same string. Pick the stronger one as canonical, merge the other's unique content into it, and point the weaker one at it with a canonical tag. Fix FAQ parity on `json-unexpected-end-input.html` (it once had FAQ schema with no visible FAQs).
+2. **O02** *(claimed: PR #6)*: Make `blog/json-unexpected-token.html` own the modern V8 strings `Unexpected token '<', "<!DOCTYPE"... is not valid JSON` and `Unexpected token < in JSON at position 0` (the "API returned HTML" case). `blog/json-parse-unexpected-token-o.html` keeps the separate `o` variant. No new page.
 3. **O03:** Make `blog/json-circular-reference.html` own `TypeError: Converting circular structure to JSON`, bringing it up to the error-page standard (verbatim output across Node and browser versions, cause paragraph, fixes with output, FAQ parity, References).
-4. **O04:** Cross-link the hubs: `blog/common-json-errors.html` and `blog/10-json-errors.html` ↔ `errors.html`, and add the JSON blog error pages to the `errors.html` hub. Fix the branded title suffix and missing Article `image` on `common-json-errors.html`.
-5. **E01:** `Error [ERR_MODULE_NOT_FOUND]: Cannot find module` (Node ESM): the ESM counterpart to `errors/cannot-find-module.html`. Extension-required resolution, no bare-path imports.
-6. **E02:** `Error [ERR_REQUIRE_ESM]: require() of ES Module ... not supported`: the CommonJS→ESM migration wall. Version-pin carefully: `require(esm)` landed unflagged in Node 22.12/20.19+, which changes the answer by version. Cross-link `cannot-use-import-statement-outside-a-module.html`.
-7. **E03:** `npm ERR! code ETARGET` / `No matching version found for X`: completes the npm set beside `npm-eacces-permission-denied.html` and the ERESOLVE page.
-8. **E04:** PostgreSQL `column "X" does not exist`: include the double-quoted-string-literal case and mixed-case identifiers; must not overlap `postgres-relation-does-not-exist.html`.
-9. **E05:** PostgreSQL `password authentication failed for user "X"`: pg_hba.conf, scram vs md5, Docker `POSTGRES_PASSWORD` only applied on first init.
-10. **E06:** MySQL `ERROR 1045 (28000): Access denied for user`
-11. **E07:** MySQL `ERROR 1062 (23000): Duplicate entry 'X' for key`: cross-link the Postgres and MongoDB duplicate-key pages.
-12. **E08:** Docker `manifest for X not found` / `manifest unknown`: the comparison table on `docker-pull-access-denied.html` already disambiguates it; link both ways.
-13. **E09:** Docker `denied: requested access to the resource is denied` (push side).
-14. **E10:** Docker `failed to solve: dockerfile parse error` / `unknown instruction`.
-15. **E11:** Docker `driver failed programming external connectivity on endpoint`.
-16. **E12:** TypeScript `TS2554: Expected N arguments, but got M`.
-17. **E13:** TypeScript `TS2564: Property 'x' has no initializer and is not definitely assigned in the constructor`.
-18. **E14:** `ResizeObserver loop completed with undelivered notifications`: badly served everywhere; strongest differentiation pick among the browser errors.
-19. **E15:** `Script error.` (opaque cross-origin error): `crossorigin` attribute + CORS headers; ties into the three CORS pages.
-20. **E16:** `net::ERR_CERT_DATE_INVALID`: distinct from `net-err-cert-authority-invalid.html`.
-21. **E17:** `net::ERR_CONNECTION_RESET`: distinct from the connection-refused and timed-out pages.
-22. **E18:** Go `fatal error: concurrent map writes` (runtime crash).
-23. **E19:** Go `assignment mismatch: N variables but f returns M values`.
-24. **E20:** Rust `E0106: missing lifetime specifier` (per-code page at doc.rust-lang.org/error_codes/E0106.html for References).
-25. **E21:** Rust `E0507: cannot move out of borrowed content` / `cannot move out of ... which is behind a shared reference`.
-26. **E22:** Java `java.lang.NoSuchMethodError`: cross-link the ClassNotFound / NoClassDefFound page.
-27. **E23:** Java `java.lang.ClassCastException`.
-28. **E24:** MySQL `ERROR 2002 (HY000): Can't connect to local MySQL server through socket`.
-29. **E25:** `MongooseServerSelectionError: connect ECONNREFUSED`.
-30. **E26:** Kubernetes `CrashLoopBackOff`. Head term: do the incumbent-gap inventory (guide §10a) first and only ship with a clear differentiator.
-31. **E27:** Kubernetes `ImagePullBackOff` / `ErrImagePull`.
-32. **E28:** Kubernetes `CreateContainerConfigError`.
+4. **O04:** Cross-link the hubs: `blog/common-json-errors.html` and `blog/10-json-errors.html` ↔ `errors.html`, and add the JSON blog error pages to the `errors.html` hub. Fix the branded title suffix and missing Article `image` on `common-json-errors.html`. It is also thin (762 words) and one of the most-linked blog pages, so bring the body up to 1300+ words while you are in it.
+5. **O05:** Consolidate `blog/how-to-format-json.html` (795 words) and `blog/pretty-print-json.html` (1027 words). *Why:* "format JSON" and "pretty print JSON" are the same search intent, both pages are thin, and they compete with each other. Pick one canonical page that owns the intent and acts as the hub for `format-json-javascript.html`, `format-json-python.html` and `format-json-bash.html`; merge the other's unique content in and point it at the canonical. Every command with its real output, version-pinned.
+6. **O06:** Expand `blog/json-to-typescript.html` (907 words). *Why:* it is the most-linked thin page on the site (it backs the JSON to TypeScript tool). Add the cases people actually hit: optional vs `null` fields, arrays of mixed objects, nested types, `interface` vs `type`, with real tool output and a pinned TypeScript version. Must not turn into a tool manual.
+7. **O07:** Expand `blog/how-to-read-nested-json.html` (907 words). *Why:* thin core-JSON page. Add verified JavaScript (optional chaining), Python and `jq` examples with output, and safe access for missing keys. Link `jsonpath-guide.html` for querying rather than repeating it.
+8. **E01:** `Error [ERR_MODULE_NOT_FOUND]: Cannot find module` (Node ESM): the ESM counterpart to `errors/cannot-find-module.html`. Extension-required resolution, no bare-path imports.
+9. **E02:** `Error [ERR_REQUIRE_ESM]: require() of ES Module ... not supported`: the CommonJS→ESM migration wall. Version-pin carefully: `require(esm)` landed unflagged in Node 22.12/20.19+, which changes the answer by version. Cross-link `cannot-use-import-statement-outside-a-module.html`.
+10. **E03:** `npm ERR! code ETARGET` / `No matching version found for X`: completes the npm set beside `npm-eacces-permission-denied.html` and the ERESOLVE page.
+11. **E04:** PostgreSQL `column "X" does not exist`: include the double-quoted-string-literal case and mixed-case identifiers; must not overlap `postgres-relation-does-not-exist.html`.
+12. **E05:** PostgreSQL `password authentication failed for user "X"`: pg_hba.conf, scram vs md5, Docker `POSTGRES_PASSWORD` only applied on first init.
+13. **E06:** MySQL `ERROR 1045 (28000): Access denied for user`
+14. **E07:** MySQL `ERROR 1062 (23000): Duplicate entry 'X' for key`: cross-link the Postgres and MongoDB duplicate-key pages.
+15. **E08:** Docker `manifest for X not found` / `manifest unknown`: the comparison table on `docker-pull-access-denied.html` already disambiguates it; link both ways.
+16. **E09:** Docker `denied: requested access to the resource is denied` (push side).
+17. **E10:** Docker `failed to solve: dockerfile parse error` / `unknown instruction`.
+18. **E11:** Docker `driver failed programming external connectivity on endpoint`.
+19. **E12:** TypeScript `TS2554: Expected N arguments, but got M`.
+20. **E13:** TypeScript `TS2564: Property 'x' has no initializer and is not definitely assigned in the constructor`.
+21. **E14:** `ResizeObserver loop completed with undelivered notifications`: badly served everywhere; strongest differentiation pick among the browser errors.
+22. **E15:** `Script error.` (opaque cross-origin error): `crossorigin` attribute + CORS headers; ties into the three CORS pages.
+23. **E16:** `net::ERR_CERT_DATE_INVALID`: distinct from `net-err-cert-authority-invalid.html`.
+24. **E17:** `net::ERR_CONNECTION_RESET`: distinct from the connection-refused and timed-out pages.
+25. **E18:** Go `fatal error: concurrent map writes` (runtime crash).
+26. **E19:** Go `assignment mismatch: N variables but f returns M values`.
+27. **E20:** Rust `E0106: missing lifetime specifier` (per-code page at doc.rust-lang.org/error_codes/E0106.html for References).
+28. **E21:** Rust `E0507: cannot move out of borrowed content` / `cannot move out of ... which is behind a shared reference`.
+29. **E22:** Java `java.lang.NoSuchMethodError`: cross-link the ClassNotFound / NoClassDefFound page.
+30. **E23:** Java `java.lang.ClassCastException`.
+31. **E24:** MySQL `ERROR 2002 (HY000): Can't connect to local MySQL server through socket`.
+32. **E25:** `MongooseServerSelectionError: connect ECONNREFUSED`.
+33. **E26:** Kubernetes `CrashLoopBackOff`. Head term: do the incumbent-gap inventory (guide §10a) first and only ship with a clear differentiator.
+34. **E27:** Kubernetes `ImagePullBackOff` / `ErrImagePull`.
+35. **E28:** Kubernetes `CreateContainerConfigError`.
 
 ## Affiliate-capable pages (wait for the Monetization brief)
 
@@ -54,6 +59,8 @@ These are where affiliate links make sense, because the reader is choosing a too
 - **A03:** Deploy a Dockerized app cheaply. Links back to the Docker error pages.
 - **A04:** Deploy a Node.js app. Links back to the Node error pages.
 
+Status from the merged 2026-12-01 brief (PR #4): no program is joined yet (`team/monetization/approved.md` is empty). The brief suggests A01 could ship now as a plain traffic page with no affiliate box, and A03/A04 once Pasindu joins DigitalOcean (Awin) and Netlify. All four stay parked until Pasindu says so.
+
 `PHASE_8_PROPOSAL.md` (July 2026) said "no affiliate links" for the deploy cluster. As of late November 2026 Pasindu wants the site to earn without AdSense, so that rule is under review. Pasindu decides per page.
 
 ## Not for the team (Pasindu's own builds)
@@ -63,3 +70,5 @@ Interactive tools need hands-on testing in a browser, so they stay with Pasindu:
 ## In review / done
 
 The SEO Analyst moves items here from merged PRs each week, then deletes them after a month.
+
+- 2026-12-02: no team content PR has merged yet. O01 (PR #5) and O02 (PR #6) are open and waiting for review.
