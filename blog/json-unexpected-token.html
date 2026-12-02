@@ -4,13 +4,12 @@
     <meta charset="UTF-8">
     <link rel="icon" type="image/svg+xml" href="../favicon.svg">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="'Unexpected token &lt; in JSON at position 0' means the server returned HTML instead of JSON. Learn the exact cause, how to diagnose it, and how to fix it fast.">
-    <meta name="keywords" content="unexpected token in json at position 0, unexpected token json error, json parse error html, fetch api json error, server returned html">
+    <meta name="description" content="Unexpected token '&lt;', &quot;&lt;!DOCTYPE &quot;... is not valid JSON means you parsed an HTML page. How to read the message, why res.ok can be true, and the fix.">
     <meta name="author" content="Pasindu Ishan">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="https://jsondevtools.org/blog/json-unexpected-token.html">
-    <meta property="og:title" content="Unexpected token &lt; in JSON at position 0 &ndash; Cause and Fix">
-    <meta property="og:description" content="This error means your server returned HTML instead of JSON. Learn how to diagnose it and fix it with code examples.">
+    <meta property="og:title" content="Unexpected token '&lt;', &quot;&lt;!DOCTYPE &quot;... is not valid JSON (Unexpected token &lt; in JSON at position 0)">
+    <meta property="og:description" content="Decode the token and the quoted snippet in the message to see what you actually received, including the Vite and login-redirect cases where res.ok is true.">
     <meta property="og:url" content="https://jsondevtools.org/blog/json-unexpected-token.html">
     <meta property="og:type" content="article">
     <meta name="twitter:card" content="summary_large_image">
@@ -18,7 +17,7 @@
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     <meta name="twitter:image" content="https://jsondevtools.org/og-image.png">
-    <title>Unexpected token &lt; in JSON at position 0 &ndash; Cause and Fix</title>
+    <title>Unexpected token &lt; in JSON at position 0 / &quot;&lt;!DOCTYPE &quot;... is not valid JSON: Fix</title>
     <link rel="stylesheet" href="../css/styles.css">
     <link rel="stylesheet" href="../css/dark-mode.css">
     <link rel="stylesheet" href="../css/blog.css">
@@ -41,11 +40,12 @@
     {
       "@context": "https://schema.org",
       "@type": "Article",
-      "headline": "Unexpected token < in JSON at position 0 – Cause and Fix",
-      "description": "This error means the server returned HTML instead of JSON. Learn how to diagnose and fix it with JavaScript examples.",
+      "headline": "Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON (Unexpected token < in JSON at position 0)",
+      "description": "The parser was given an HTML page instead of JSON. How to decode the token and snippet in the message, why res.ok can be true when it happens, and verified fixes for fetch(), Vite, Express and files.",
+      "image": "https://jsondevtools.org/og-image.png",
       "author": { "@type": "Person", "name": "Pasindu Ishan", "url": "https://jsondevtools.org/about.html" },
       "datePublished": "2026-05-04",
-      "dateModified": "2026-10-10",
+      "dateModified": "2026-12-01",
       "publisher": { "@type": "Organization", "name": "JSON Dev Tools", "url": "https://jsondevtools.org/" }
     }
     </script>
@@ -57,17 +57,50 @@
         {
           "@type": "Question",
           "name": "What does 'Unexpected token < in JSON at position 0' mean?",
-          "acceptedAnswer": { "@type": "Answer", "text": "It means the server returned an HTML document instead of JSON. The JSON parser encounters the opening < of an HTML tag (such as <!DOCTYPE or <html>) as the first character and fails immediately because < is not a valid JSON token." }
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "The text you parsed starts with <, which no JSON value can start with, so it is almost certainly an HTML page such as a 404 or 500 error page, a login page or your app's index.html. Node.js 18 and earlier word it this way; Node.js 20 and current Chrome say Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON. Fix the request or the server, not the parsing code."
+          }
         },
         {
           "@type": "Question",
-          "name": "Why would a server return HTML when I expect JSON?",
-          "acceptedAnswer": { "@type": "Answer", "text": "The most common causes are: a 404 Not Found page (wrong URL), a 500 Internal Server Error page, a login redirect returning an HTML login page, or a proxy/CDN returning an error page. All of these return HTML error pages rather than your expected JSON response." }
+          "name": "Why did the error message change to 'is not valid JSON'?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "V8 rewrote its JSON.parse error templates. The V8 10.2 source in Node.js 18 uses \"Unexpected token % in JSON at position %\", and the V8 11.3 source in Node.js 20.0.0 replaces it with messages that quote the start of the input, such as \"Unexpected token '%', \"%\"... is not valid JSON\". Both describe the same failure."
+          }
         },
         {
           "@type": "Question",
-          "name": "How do I fix 'Unexpected token < in JSON at position 0'?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Check the HTTP response status code before calling .json(). If the status is not 200 OK, log response.text() to see the actual HTML the server returned. Fix the underlying API error (correct the URL, fix the server error, or handle authentication) and the JSON parse error will go away." }
+          "name": "Why is res.ok true when I get this error?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Because the HTML came with status 200. A Vite dev server with no proxy for /api answers with your index.html, and fetch() follows a redirect to a login page and reports the login page's 200 status. Check the Content-Type header and res.redirected as well as res.ok."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "What does the text in quotes after the token mean?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "It is the start of what you parsed: the whole input if it is 20 characters or fewer, otherwise the first 10 characters followed by .... \"<!DOCTYPE \" means an HTML page, \"Internal S\" means a plain-text error, and \"[object Object]\" means you passed an object instead of a string. A leading ... means the error was deep inside a long document, which is a malformed-JSON problem rather than an HTML one."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Why does the error show a blank or invisible token?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "That is usually a UTF-8 byte order mark (U+FEFF) at the start of a file. fs.readFileSync keeps it, but res.json() strips it, so it shows up when you parse file contents. Remove it with raw.replace(/^﻿/, '') before JSON.parse."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How do I fix 'Unexpected token <' in a React or Vite app?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "In development, the request usually reached the dev server instead of your API, and the dev server answered with index.html. Add server.proxy for /api in vite.config.js pointing at your backend, or call the backend's full URL. In production, check that the host's single-page-app rewrite does not also catch /api routes."
+          }
         }
       ]
     }
@@ -85,152 +118,282 @@
                 <a href="./">Blog</a> &rsaquo;
                 <span>Unexpected token &lt; in JSON at position 0</span>
             </nav>
-            <h1>Unexpected token &lt; in JSON at position 0 &ndash; Cause and Fix</h1>
+            <h1>Unexpected token '&lt;', "&lt;!DOCTYPE "... is not valid JSON (Unexpected token &lt; in JSON at position 0)</h1>
             <div class="article-meta-author">By <a href="../about.html">Pasindu Ishan</a> &middot; Senior Software Engineer, Data Streaming</div>
-            <div class="article-meta">Published May 2026 &middot; Updated October 2026 &middot; 5 min read</div>
+            <div class="article-meta">Published May 2026 &middot; Updated December 2026 &middot; 9 min read</div>
         </div>
     </header>
 
     <main>
         <article class="blog-article">
 
-
-            <p>If you've hit <code>SyntaxError: Unexpected token '&lt;', "&lt;!DOCTYPE "... is not valid JSON</code>, you're not alone. This is one of the most searched JSON errors on the web, and the cause is always the same: your server returned HTML, not JSON.</p>
-
-            <h2>Why this error happens</h2>
-            <p>When you call <code>response.json()</code> in a fetch request, JavaScript's JSON parser reads the response body character by character. If the first character is <code>&lt;</code> (the opening of an HTML tag), the parser throws immediately because <code>&lt;</code> is not a valid way to start a JSON document.</p>
-            <p>This typically means you're receiving one of these instead of your expected JSON:</p>
-            <ul>
-                <li>A <strong>404 Not Found</strong> HTML page &mdash; your API URL is wrong or the resource doesn't exist</li>
-                <li>A <strong>500 Internal Server Error</strong> page &mdash; the server crashed and returned an error page</li>
-                <li>A <strong>login redirect</strong> &mdash; the session expired and the server is redirecting you to an HTML login page</li>
-                <li>A <strong>proxy or CDN error page</strong> &mdash; an intermediate server is intercepting the request and returning its own HTML error</li>
-                <li>A <strong>CORS preflight</strong> error page returned by a proxy</li>
-            </ul>
-
-            <h2>How to diagnose it</h2>
-            <p>The fix starts with logging what the server actually sent back. Instead of calling <code>.json()</code> blindly, always check the response status first, and if it fails, call <code>.text()</code> to see the raw response body.</p>
-
-            <div class="code-block">
-                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre>// Basic pattern &mdash; always check status before .json()
-const res = await fetch('/api/users');
-
-if (!res.ok) {
-    // Log the actual response body to see the HTML
-    const text = await res.text();
-    console.error('Server response:', text);
-    throw new Error(`HTTP error ${res.status}: ${res.statusText}`);
-}
-
-const data = await res.json(); // safe to call only if res.ok</pre>
+            <div style="background:var(--light-bg);border:1px solid var(--border-color);border-left:4px solid var(--primary-color);border-radius:8px;padding:1rem 1.5rem;margin:0 0 1.5rem;">
+                <p style="margin:0 0 0.5rem;"><strong>Quick answer</strong></p>
+                <ul style="margin:0;padding-left:1.25rem;">
+                    <li>You parsed an <strong>HTML page</strong>, not JSON. The <code>&lt;</code> is the first character of <code>&lt;!DOCTYPE html&gt;</code>. Your parsing code is fine; find out why the server sent HTML.</li>
+                    <li>Don't rely on <code>res.ok</code>. A Vite dev server with no <code>/api</code> proxy, or a followed redirect to a login page, returns HTML with <strong>status 200</strong>. <a href="#spa-fallback">Fix 2</a>, <a href="#login-redirect">Fix 4</a>.</li>
+                    <li>Read the quoted snippet in the message: it is the start of what you received. A different first character (<code>'I'</code>, <code>'N'</code>, <code>'o'</code>) points at a different cause. <a href="#decode">Decode table</a>.</li>
+                    <li><code>in JSON at position 0</code> is the same error from Node.js 18 and earlier. Node 20 changed the wording.</li>
+                </ul>
             </div>
 
-            <p>When you log <code>text</code>, you'll see something like this &mdash; which immediately tells you the real problem:</p>
+            <h2>The exact error</h2>
+            <p>The wording depends on the JavaScript engine version. Both V8 forms below appear in search results and Stack Overflow questions; they describe the same failure:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre># Node.js 20+ and current Chrome (V8 11.3+), captured on Node.js 22.23.5 and Chromium 158
+SyntaxError: Unexpected token '&lt;', "&lt;!DOCTYPE "... is not valid JSON
+
+# same, when the page starts with a lowercase doctype (Vite's index.html does)
+SyntaxError: Unexpected token '&lt;', "&lt;!doctype "... is not valid JSON
+
+# Node.js 18 and earlier (V8 10.2 template "Unexpected token % in JSON at position %")
+SyntaxError: Unexpected token &lt; in JSON at position 0
+
+# Firefox-style wording, as listed on MDN (not runtime-verified here)
+SyntaxError: JSON.parse: unexpected character</pre>
+            </div>
+            <p><code>JSON.parse()</code> or <code>res.json()</code> was handed text that starts with <code>&lt;</code>, and no JSON value can start with that character. In practice the text is an HTML page: a 404 or 500 error page, a login page, or your own app's <code>index.html</code>. The fix is never in the parsing call; it is in the request or the server that produced the HTML.</p>
+
+            <h2>Anatomy of the message</h2>
+            <p>The modern message carries two pieces of evidence. Reading them correctly usually tells you the cause before you open DevTools:</p>
+            <ul>
+                <li><strong><code>Unexpected token '&lt;'</code></strong> is the first character the parser could not accept. For an HTML or XML response it is always <code>&lt;</code>.</li>
+                <li><strong><code>"&lt;!DOCTYPE "...</code></strong> is the start of the text you parsed. On Node.js 22.23.5, input of up to 20 characters is quoted whole, like <code>"&lt;html&gt;"</code> or <code>"Not Found"</code>. Anything longer is cut to its first 10 characters plus <code>...</code>.</li>
+                <li><strong>A leading <code>...</code></strong>, as in <code>...", "next": undefined}"</code>, means the bad character was deep inside a long document. That is a malformed-JSON problem, not an HTML problem.</li>
+                <li><strong><code>at position 0</code></strong> in the older wording means the very first character was rejected. Position 0 plus token <code>&lt;</code> is the HTML case.</li>
+            </ul>
+            <p>V8 builds that wording from fixed templates. The templates in the source Node.js ships are the primary evidence for the version split: Node 18.20.4 (V8 10.2) has <code>"Unexpected token % in JSON at position %"</code>, and Node 20.0.0 (V8 11.3) replaces it with <code>"Unexpected token '%', \"%\"... is not valid JSON"</code> and its variants.</p>
+
+            <h2 id="decode">Decode the first character</h2>
+            <p>The same message shape covers more than HTML. This is <code>JSON.parse()</code> on Node.js 22.23.5; Chromium 158 printed identical messages:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre>HTML page        -&gt; SyntaxError: Unexpected token '&lt;', "&lt;!DOCTYPE "... is not valid JSON
+short HTML       -&gt; SyntaxError: Unexpected token '&lt;', "&lt;html&gt;" is not valid JSON
+XML              -&gt; SyntaxError: Unexpected token '&lt;', "&lt;?xml vers"... is not valid JSON
+plain-text 500   -&gt; SyntaxError: Unexpected token 'I', "Internal S"... is not valid JSON
+plain-text 404   -&gt; SyntaxError: Unexpected token 'N', "Not Found" is not valid JSON
+an object        -&gt; SyntaxError: "[object Object]" is not valid JSON
+undefined        -&gt; SyntaxError: "undefined" is not valid JSON
+UTF-8 BOM        -&gt; SyntaxError: Unexpected token '﻿', "﻿{"a":1}" is not valid JSON
+JSONP            -&gt; SyntaxError: Unexpected token 'c', "callback({"a":1})" is not valid JSON</pre>
+            </div>
+            <div style="overflow-x:auto;">
+            <table>
+                <thead>
+                    <tr><th>Token / snippet</th><th>What you actually parsed</th><th>Go to</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td><code>'&lt;'</code>, <code>"&lt;!DOCTYPE "</code> or <code>"&lt;html&gt;"</code></td><td>An HTML page: 404, 500, login page or your app's <code>index.html</code></td><td><a href="#check">Fix 1</a> onward</td></tr>
+                    <tr><td><code>'&lt;'</code>, <code>"&lt;?xml vers"</code></td><td>An XML response, usually an error from a service that answers in XML</td><td><a href="#check">Fix 1</a></td></tr>
+                    <tr><td><code>'I'</code>, <code>'N'</code>, <code>'O'</code>, <code>'F'</code></td><td>A plain-text body such as <code>Internal Server Error</code>, <code>Not Found</code>, <code>OK</code></td><td><a href="#server-error">Fix 3</a></td></tr>
+                    <tr><td><code>"[object Object]"</code></td><td>An object you passed to <code>JSON.parse</code>; it was already parsed</td><td><a href="json-parse-unexpected-token-o.html">Unexpected token o in JSON at position 1</a></td></tr>
+                    <tr><td><code>"undefined"</code></td><td>A missing value: <code>JSON.parse(undefined)</code> from an unset variable or a missing property</td><td><a href="json-parse-error-handling.html">JSON.parse error handling</a></td></tr>
+                    <tr><td><code>'﻿'</code> (looks blank)</td><td>A UTF-8 byte order mark at the start of a file</td><td><a href="#bom">Fix 5</a></td></tr>
+                    <tr><td>Empty body, no token</td><td>Nothing at all: a different message</td><td><a href="json-unexpected-end-input.html">Unexpected end of JSON input</a></td></tr>
+                </tbody>
+            </table>
+            </div>
+
+            <h2 id="check">Fix 1: look at what came back before parsing it</h2>
+            <p>Open DevTools &rarr; Network, click the failing request, and check three things: the status code, the <code>Content-Type</code> response header, and the Response tab. If the response is HTML, the HTML usually names the problem in its <code>&lt;title&gt;</code>. In code, read the body once as text and log it alongside the status:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre>const res = await fetch('/api/users');
+const text = await res.text();
+console.log(res.status, res.redirected, res.headers.get('content-type'));
+console.log(text.slice(0, 200));</pre>
+            </div>
+            <p>These are the real responses from a local Express 4.22 server and a Vite 6.4 dev server, run through <code>res.json()</code> on Node.js 22.23.5 (Chromium 158 gave the same results):</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre>express unknown route:     status 404 ok=false text/html -&gt; Unexpected token '&lt;', "&lt;!DOCTYPE "... is not valid JSON
+express thrown error:      status 500 ok=false text/html -&gt; Unexpected token '&lt;', "&lt;!DOCTYPE "... is not valid JSON
+express text 500:          status 500 ok=false text/html -&gt; Unexpected token 'I', "Internal S"... is not valid JSON
+express redirect to login: status 200 ok=true  text/html -&gt; Unexpected token '&lt;', "&lt;!DOCTYPE "... is not valid JSON
+vite dev, no /api proxy:   status 200 ok=true  text/html -&gt; Unexpected token '&lt;', "&lt;!doctype "... is not valid JSON</pre>
+            </div>
+            <p>The last two rows are why "check <code>res.ok</code> first" is not a complete fix: both have status 200. Checking the <code>Content-Type</code> catches all five.</p>
+
+            <h2 id="spa-fallback">Fix 2: the dev server answered with your own index.html</h2>
+            <p>Single-page-app dev servers answer unknown paths with <code>index.html</code>, so client-side routes work on reload. A request to <code>/api/users</code> on the Vite dev server, with no backend behind it, gets that page back with status 200. The giveaway is the lowercase <code>"&lt;!doctype "</code> in the snippet when your template uses lowercase, and Vite's <code>/@vite/client</code> script tag in the body. Tell Vite to forward API calls to your backend:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre>// vite.config.js
+import { defineConfig } from 'vite';
+
+export default defineConfig({
+  server: {
+    proxy: {
+      '/api': 'http://localhost:8901',   // forward /api/* to the backend instead of serving index.html
+    },
+  },
+});</pre>
+            </div>
+            <p>With that config, the same request returned <code>200 application/json; charset=utf-8</code> and <code>[{"id":1}]</code>. Replace the port with your backend's. The proxy only exists in development. In production, either serve the API from the same origin or call its full URL, and make sure your host's "rewrite everything to index.html" rule doesn't also match <code>/api/*</code>.</p>
+
+            <h2 id="server-error">Fix 3: the API returned an error page (404 or 500)</h2>
+            <p>Express's default 404 for a route it doesn't know is a small HTML document, which is what the parser saw:</p>
             <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
 <pre>&lt;!DOCTYPE html&gt;
-&lt;html&gt;
-  &lt;head&gt;&lt;title&gt;404 Not Found&lt;/title&gt;&lt;/head&gt;
-  &lt;body&gt;The requested resource was not found.&lt;/body&gt;
+&lt;html lang="en"&gt;
+&lt;head&gt;
+&lt;meta charset="utf-8"&gt;
+&lt;title&gt;Error&lt;/title&gt;
+&lt;/head&gt;
+&lt;body&gt;
+&lt;pre&gt;Cannot GET /api/usres&lt;/pre&gt;
+&lt;/body&gt;
 &lt;/html&gt;</pre>
             </div>
-
-            <h2>A more defensive fetch wrapper</h2>
-            <p>Once you know the pattern, you can write a reusable helper that handles this correctly every time:</p>
+            <p>On the client, fix the URL; a typo like <code>/api/usres</code> is the most common cause. On the server, make API routes fail in JSON so clients get a readable error instead of a parse failure. This was tested on Express 4.22.3:</p>
             <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre>async function fetchJSON(url, options = {}) {
-    const res = await fetch(url, options);
+<pre>// after all your /api routes:
 
-    if (!res.ok) {
-        let errorBody = '';
-        try {
-            errorBody = await res.text();
-        } catch (_) {}
-        throw new Error(
-            `Fetch failed: ${res.status} ${res.statusText}\n${errorBody.slice(0, 200)}`
-        );
-    }
+// unknown /api routes: JSON 404, not Express's HTML "Cannot GET" page
+app.use('/api', (req, res) =&gt; res.status(404).json({ error: `no route ${req.method} ${req.originalUrl}` }));
 
-    return res.json();
-}
+// errors: JSON 500, registered last, with all four arguments
+app.use((err, req, res, next) =&gt; {
+  console.error(err);
+  res.status(500).json({ error: 'internal error' });
+});</pre>
+            </div>
+            <p>Those handlers returned <code>{"error":"no route GET /api/usres"}</code> with status 404 and <code>{"error":"internal error"}</code> with status 500, both as <code>application/json</code>. A body of just <code>Internal Server Error</code> (token <code>'I'</code>) comes from <code>res.status(500).send('...')</code> or from a proxy in front of your app, and the same handler fixes it. If the HTML comes from a reverse proxy or CDN rather than your app, the fix is in that layer's error configuration. <a href="api-returning-html-instead-of-json.html">Why is my API returning HTML instead of JSON?</a> walks through those causes one by one.</p>
 
-// Usage:
-const user = await fetchJSON('/api/users/42');</pre>
+            <h2 id="login-redirect">Fix 4: an expired session redirected you to a login page</h2>
+            <p><code>fetch()</code> follows redirects by default. When an API answers an unauthenticated request with a redirect to <code>/login</code>, your code receives the login page with status 200. In Chromium 158 that response had <code>res.status</code> <code>200</code>, <code>res.redirected</code> <code>true</code>, and a <code>res.url</code> ending in <code>/login</code>, so <code>res.redirected</code> is the client-side signal. The better fix is on the server: API routes should answer 401 with JSON and leave redirects to page routes.</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre>// API routes answer 401 JSON instead of redirecting to an HTML login page
+app.use('/api', (req, res, next) =&gt; {
+  if (!req.headers.authorization) return res.status(401).json({ error: 'not signed in' });
+  next();
+});</pre>
+            </div>
+            <p>The check here is a placeholder for your real session or token check. With it in place, the request returned <code>401</code> and <code>{"error":"not signed in"}</code>, and the client can send the user to sign in deliberately.</p>
+
+            <h2 id="bom">Fix 5: a byte order mark at the start of a file</h2>
+            <p>Some Windows tools save text files with a UTF-8 byte order mark (<code>U+FEFF</code>). It is invisible, so the message looks like it complains about nothing: <code>Unexpected token '﻿', "﻿{"a":1}" is not valid JSON</code>. <code>fs.readFileSync(path, 'utf8')</code> keeps the mark, while <code>res.json()</code> and <code>res.text()</code> strip it (both did in Node.js 22.23.5 and Chromium 158). That means this only happens with files and other raw strings. Strip it before parsing:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre>const fs = require('fs');
+const raw = fs.readFileSync('data.json', 'utf8');
+const data = JSON.parse(raw.replace(/^﻿/, ''));</pre>
             </div>
 
-            <h2>Common scenarios and their specific fixes</h2>
-
-            <h3>Wrong API URL (404)</h3>
-            <p>Double-check the URL. Common mistakes include missing a leading slash, a typo in the path, or calling a staging URL from a production build. Check <code>res.status</code> &mdash; if it's 404, the URL is wrong.</p>
-
-            <h3>Authentication expired (401 or 302 redirect)</h3>
-            <p>If your app uses sessions and the session expires, some servers redirect to <code>/login</code> and return HTML. The fix is to check for a 401 status and redirect the user to log in, or refresh an OAuth token automatically.</p>
+            <h2>A fetch wrapper that names the real problem</h2>
+            <p>This reads the body once, then checks redirect, status and content type before parsing:</p>
             <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre>if (res.status === 401) {
-    window.location.href = '/login';
-    return;
+<pre>async function fetchJSON(url, options) {
+  const res = await fetch(url, options);
+  const type = res.headers.get('content-type') || '';
+  const text = await res.text();                        // read once; keep it for the error message
+
+  if (res.redirected) {
+    throw new Error(`${url} redirected to ${res.url} (status ${res.status}); session expired?`);
+  }
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status} from ${url}: ${text.slice(0, 120)}`);
+  }
+  if (!type.includes('json')) {
+    throw new Error(`Expected JSON from ${url}, got ${type || 'no content-type'}: ${text.slice(0, 120)}`);
+  }
+  return text ? JSON.parse(text) : null;
 }</pre>
             </div>
+            <p>Against the test servers above it returned <code>[{"id":1}]</code> for the real route, and turned each failure into a message that names the cause, for example <code>http://localhost:8901/api/me redirected to http://localhost:8901/login (status 200); session expired?</code> and <code>Expected JSON from http://localhost:8902/api/users, got text/html: &lt;!doctype html&gt;...</code>. It reads the body with <code>text()</code> once rather than calling <code>res.json()</code> after a debug read, which would fail with <a href="../errors/response-body-already-read.html">body stream already read</a>.</p>
 
-            <h3>Server crash (500)</h3>
-            <p>A 500 response means something went wrong on the server. The HTML page is the server's default error response. Fix the server-side bug &mdash; the API endpoint is throwing an unhandled exception. Check your server logs, not just the client-side error.</p>
-
-            <h3>CORS issue returning a proxy error page</h3>
-            <p>Some corporate proxies or load balancers return an HTML error page when a CORS preflight fails. You'll see a 200 status but get HTML. In this case, inspect the <code>Content-Type</code> header of the response before parsing:</p>
+            <h2>The same mistake in Python</h2>
+            <p>Python's parser reports HTML as a missing value at the first character. Output from Python 3.13.18:</p>
             <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre>const contentType = res.headers.get('content-type');
-if (!contentType || !contentType.includes('application/json')) {
-    const text = await res.text();
-    console.error('Expected JSON but got:', text.slice(0, 200));
-    throw new Error('Response was not JSON');
-}</pre>
+<pre>import json
+json.loads("&lt;!DOCTYPE html&gt;&lt;html&gt;")
+# json.decoder.JSONDecodeError: Expecting value: line 1 column 1 (char 0)</pre>
             </div>
+            <p>That is the same message as an empty body, so check the status and <code>Content-Type</code> before calling <code>.json()</code> on a <code>requests</code> response. <a href="../errors/jsondecodeerror-expecting-value.html">Expecting value: line 1 column 1 (char 0)</a> covers both cases.</p>
 
-            <h2>Validate your JSON manually</h2>
-            <p>If you're testing an API response and aren't sure whether it's valid JSON, paste it into the <a href="../json-validator.html">JSON Validator</a>. It will parse the response and report the exact character position of any error, making it easy to confirm whether you received JSON or HTML.</p>
+            <h2>Debugging checklist</h2>
+            <ul style="list-style:none;padding-left:0;">
+                <li>&#10003; Read the token and the quoted snippet in the message before anything else</li>
+                <li>&#10003; DevTools &rarr; Network: check status, <code>Content-Type</code> and the Response tab of the failing request</li>
+                <li>&#10003; Status 200 but HTML? Look for a missing dev-server proxy or a followed redirect (<code>res.redirected</code>)</li>
+                <li>&#10003; Status 404? Compare the request URL with the server's routes, character by character</li>
+                <li>&#10003; Status 500? Read the server log; the HTML page is the symptom</li>
+                <li>&#10003; Make API routes return JSON for 401, 404 and 500, never redirects or HTML pages</li>
+                <li>&#10003; Snippet looks blank? Strip a <code>U+FEFF</code> byte order mark from file contents</li>
+                <li>&#10003; <code>"[object Object]"</code>? Stop parsing something that is already an object</li>
+            </ul>
 
-            <p>For large API responses that are hard to read, the <a href="../formatter.html">JSON Formatter</a> will pretty-print the structure and highlight any issues in the tree view.</p>
-
-                <div style="background:var(--light-bg); border:1px solid var(--border-color); border-radius:8px; padding:1rem 1.5rem; margin:1.5rem 0; text-align:center;">
-                    <p style="margin:0 0 0.75rem;"><strong>Try it directly in your browser &mdash; free, no signup:</strong></p>
-                    <a href="../json-validator.html" class="btn btn-primary" style="display:inline-block;">Open JSON Validator &rarr;</a>
             <section class="faq-section">
                 <h2>Frequently Asked Questions</h2>
-
                 <details>
                     <summary>What does 'Unexpected token &lt; in JSON at position 0' mean?</summary>
-                    <p>It means the server returned an HTML document instead of JSON. The JSON parser encounters the opening &lt; of an HTML tag (such as &lt;!DOCTYPE or &lt;html&gt;) as the first character and fails immediately because &lt; is not a valid JSON token.</p>
+                    <p>The text you parsed starts with &lt;, which no JSON value can start with, so it is almost certainly an HTML page such as a 404 or 500 error page, a login page or your app's index.html. Node.js 18 and earlier word it this way; Node.js 20 and current Chrome say Unexpected token '&lt;', "&lt;!DOCTYPE "... is not valid JSON. Fix the request or the server, not the parsing code.</p>
                 </details>
                 <details>
-                    <summary>Why would a server return HTML when I expect JSON?</summary>
-                    <p>The most common causes are: a 404 Not Found page (wrong URL), a 500 Internal Server Error page, a login redirect returning an HTML login page, or a proxy/CDN returning an error page. All of these return HTML error pages rather than your expected JSON response.</p>
+                    <summary>Why did the error message change to 'is not valid JSON'?</summary>
+                    <p>V8 rewrote its JSON.parse error templates. The V8 10.2 source in Node.js 18 uses "Unexpected token % in JSON at position %", and the V8 11.3 source in Node.js 20.0.0 replaces it with messages that quote the start of the input, such as "Unexpected token '%', "%"... is not valid JSON". Both describe the same failure.</p>
                 </details>
                 <details>
-                    <summary>How do I fix 'Unexpected token &lt; in JSON at position 0'?</summary>
-                    <p>Check the HTTP response status code before calling .json(). If the status is not 200 OK, log response.text() to see the actual HTML the server returned. Fix the underlying API error (correct the URL, fix the server error, or handle authentication) and the JSON parse error will go away.</p>
+                    <summary>Why is res.ok true when I get this error?</summary>
+                    <p>Because the HTML came with status 200. A Vite dev server with no proxy for /api answers with your index.html, and fetch() follows a redirect to a login page and reports the login page's 200 status. Check the Content-Type header and res.redirected as well as res.ok.</p>
+                </details>
+                <details>
+                    <summary>What does the text in quotes after the token mean?</summary>
+                    <p>It is the start of what you parsed: the whole input if it is 20 characters or fewer, otherwise the first 10 characters followed by .... "&lt;!DOCTYPE " means an HTML page, "Internal S" means a plain-text error, and "[object Object]" means you passed an object instead of a string. A leading ... means the error was deep inside a long document, which is a malformed-JSON problem rather than an HTML one.</p>
+                </details>
+                <details>
+                    <summary>Why does the error show a blank or invisible token?</summary>
+                    <p>That is usually a UTF-8 byte order mark (U+FEFF) at the start of a file. fs.readFileSync keeps it, but res.json() strips it, so it shows up when you parse file contents. Remove it with raw.replace(/^﻿/, '') before JSON.parse.</p>
+                </details>
+                <details>
+                    <summary>How do I fix 'Unexpected token &lt;' in a React or Vite app?</summary>
+                    <p>In development, the request usually reached the dev server instead of your API, and the dev server answered with index.html. Add server.proxy for /api in vite.config.js pointing at your backend, or call the backend's full URL. In production, check that the host's single-page-app rewrite does not also catch /api routes.</p>
                 </details>
             </section>
 
-                </div>                    <section class="related-tools">
-            <h2>Related Tools</h2>
+            <h2>References</h2>
             <ul>
-                                <li><a href="../json-validator.html">JSON Validator</a></li>
-                <li><a href="../formatter.html">JSON Formatter</a></li>
+                <li><a href="https://github.com/nodejs/node/blob/v20.0.0/deps/v8/src/common/message-template.h" target="_blank" rel="noopener">V8 message templates (deps/v8/src/common/message-template.h) at Node.js v20.0.0</a> (Node.js source)</li>
+                <li><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Errors/json_bad_parse" target="_blank" rel="noopener">SyntaxError: JSON.parse: bad parsing</a> (MDN Web Docs)</li>
+                <li><a href="https://vite.dev/config/server-options#server-proxy" target="_blank" rel="noopener">Server Options: server.proxy</a> (Vite documentation)</li>
             </ul>
-        </section>
-        <section class="related-articles">
-            <h2>Related Articles</h2>
-            <ul>
-                <li><a href="json-unexpected-end-input.html">Unexpected End of JSON Input &ndash; What It Means and How to Fix It</a></li>
-                <li><a href="10-json-errors.html">10 JSON Errors I See Every Week</a></li>
-                <li><a href="common-json-errors.html">Common JSON Errors and How to Fix Them</a></li>
-            </ul>
-        </section>
 
+            <div class="tool-cta">
+                <h3>Paste the response and see what it really is</h3>
+                <p>The formatter shows instantly whether a body is JSON, HTML or something else, and where it breaks. Nothing you paste leaves your browser.</p>
+                <div style="display:flex;gap:0.5rem;flex-wrap:wrap;justify-content:center;">
+                    <a href="../formatter.html" class="btn btn-primary">JSON Formatter</a>
+                    <a href="../json-validator.html" class="btn">JSON Validator</a>
+                    <a href="../errors.html" class="btn">All Error References</a>
+                </div>
+            </div>
+
+            <section class="related-tools">
+                <h2>Related Tools</h2>
+                <ul>
+                    <li><a href="../json-validator.html">JSON Validator</a></li>
+                    <li><a href="../formatter.html">JSON Formatter</a></li>
+                </ul>
+            </section>
+            <section class="related-articles">
+                <h2>Related Articles</h2>
+                <ul>
+                    <li><a href="api-returning-html-instead-of-json.html">Why is my API returning HTML instead of JSON?</a></li>
+                    <li><a href="json-parse-unexpected-token-o.html">JSON.parse 'Unexpected token o in JSON at position 1' &ndash; Cause and Fix</a></li>
+                    <li><a href="json-unexpected-end-input.html">Unexpected end of JSON input &ndash; What it means and how to fix it</a></li>
+                    <li><a href="../errors/unexpected-non-whitespace-after-json.html">Unexpected non-whitespace character after JSON data</a></li>
+                    <li><a href="../errors/response-body-already-read.html">Failed to execute 'json' on 'Response': body stream already read</a></li>
+                    <li><a href="10-json-errors.html">10 JSON Errors I See Every Week</a></li>
+                    <li><a href="common-json-errors.html">Common JSON Errors and How to Fix Them</a></li>
+                </ul>
+            </section>
 
             <div class="author-bio">
                 <strong>About the author</strong>
@@ -267,4 +430,3 @@ if (!contentType || !contentType.includes('application/json')) {
     </script>
 </body>
 </html>
-
