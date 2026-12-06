@@ -83,7 +83,7 @@
           "name": "Why does the WeakSet replacer turn some of my data into [Circular]?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "A replacer that remembers every object it has seen cannot tell a loop from an object that is simply used twice, such as one address object used for both billing and shipping. The second use is replaced even though there is no cycle. Track only the ancestors on the current path instead, as the replacer on this page does."
+            "text": "A replacer that remembers every object it has seen cannot tell a loop from an object that is simply used twice, such as one address object used for both billing and shipping. The second use is replaced even though there is no cycle. Track only the ancestors on the current path instead, as the replacer MDN gives on its cyclic object value page does (shown in Fix 4)."
           }
         },
         {
@@ -328,7 +328,7 @@ console.log(parent);
 //   child: { name: 'child', parent: [Circular *1] }
 // }</pre>
             </div>
-            <p>When you do need a JSON string (a structured logger, a payload you store), use a replacer. Many pages, including some top search results, give one that remembers every object in a <code>WeakSet</code>. That replacer is wrong for ordinary data: it cannot tell a loop from an object that is used twice, and it replaces the second use with <code>"[Circular]"</code>:</p>
+            <p>When you do need a JSON string (a structured logger, a payload you store), use a replacer. Many pages give one that remembers every object in a <code>WeakSet</code>. That replacer is wrong for ordinary data: it cannot tell a loop from an object that is used twice, and it replaces the second use with <code>"[Circular]"</code>:</p>
             <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
 <pre>// The common "seen" replacer, shown to demonstrate the bug
@@ -348,7 +348,7 @@ const order = { billing: address, shipping: address };   // shared, not circular
 console.log(JSON.stringify(order, seenReplacer()));
 // {"billing":{"city":"Colombo"},"shipping":"[Circular]"}   &lt;- shipping address lost</pre>
             </div>
-            <p>Track only the objects on the current path instead. Inside a replacer written with <code>function</code>, <code>this</code> is the object that holds the current key, so the path can be trimmed back to it before checking:</p>
+            <p>Track only the objects on the current path instead. This is the replacer MDN gives on its <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Errors/Cyclic_object_value" target="_blank" rel="noopener">cyclic object value</a> page (renamed here, with the same logic). Inside a replacer written with <code>function</code>, <code>this</code> is the object that holds the current key, so the path can be trimmed back to it before checking:</p>
             <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
 <pre>function circularReplacer() {
@@ -373,7 +373,7 @@ console.log(JSON.stringify(parent, circularReplacer()));
             <h2 id="roundtrip">Fix 5: you need the loops to survive</h2>
             <p>Sometimes the cycle is the data, for example a graph you save and load. Standard JSON cannot carry it, but two tools can:</p>
             <ul>
-                <li><strong>A deep copy in the same program:</strong> use <a href="https://developer.mozilla.org/en-US/docs/Web/API/Window/structuredClone" target="_blank" rel="noopener">structuredClone()</a>, not <code>JSON.parse(JSON.stringify(x))</code>. It keeps circular references (<code>copy.child.parent === copy</code> is <code>true</code>), but throws <code>DataCloneError: f() {} could not be cloned.</code> on functions and does not keep class prototypes.</li>
+                <li><strong>A deep copy in the same program:</strong> use <a href="https://developer.mozilla.org/en-US/docs/Web/API/Window/structuredClone" target="_blank" rel="noopener">structuredClone()</a>, not <code>JSON.parse(JSON.stringify(x))</code>. It keeps circular references (<code>copy.child.parent === copy</code> is <code>true</code>), but throws a <code>DataCloneError</code> on functions (the message echoes the function's source, for example <code>DataCloneError: f() {} could not be cloned.</code>) and does not keep class prototypes.</li>
                 <li><strong>Text you will parse again yourself:</strong> the <code>flatted</code> package (tested 3.5.1) writes references as indexes. The output is valid JSON, but only <code>flatted</code> can read it back as the original structure, so don't send it to a third-party API.</li>
             </ul>
             <div class="code-block">
@@ -435,7 +435,7 @@ json.dumps(parent, check_circular=False)
                 </details>
                 <details>
                     <summary>Why does the WeakSet replacer turn some of my data into [Circular]?</summary>
-                    <p>A replacer that remembers every object it has seen cannot tell a loop from an object that is simply used twice, such as one address object used for both billing and shipping. The second use is replaced even though there is no cycle. Track only the ancestors on the current path instead, as the replacer on this page does.</p>
+                    <p>A replacer that remembers every object it has seen cannot tell a loop from an object that is simply used twice, such as one address object used for both billing and shipping. The second use is replaced even though there is no cycle. Track only the ancestors on the current path instead, as the replacer MDN gives on its cyclic object value page does (shown in Fix 4).</p>
                 </details>
                 <details>
                     <summary>Can I serialize a circular structure and get it back?</summary>
