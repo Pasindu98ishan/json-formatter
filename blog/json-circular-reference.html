@@ -4,13 +4,12 @@
     <meta charset="UTF-8">
     <link rel="icon" type="image/svg+xml" href="../favicon.svg">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="'Converting circular structure to JSON' means your object references itself. Learn what causes circular references and how to serialize them safely.">
-    <meta name="keywords" content="json circular reference, converting circular structure to json, json stringify circular, circular reference error, fix circular json">
+    <meta name="description" content="TypeError: Converting circular structure to JSON. Read the 'starting at ... closes the circle' path, decode ClientRequest, Socket or FiberNode, and fix it.">
     <meta name="author" content="Pasindu Ishan">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="https://jsondevtools.org/blog/json-circular-reference.html">
-    <meta property="og:title" content="JSON Circular Reference Error &ndash; Cause and Fix">
-    <meta property="og:description" content="'Converting circular structure to JSON' means your object has a self-reference loop. Learn how circular references form and how to break them.">
+    <meta property="og:title" content="TypeError: Converting circular structure to JSON">
+    <meta property="og:description" content="Decode the property path and constructor names in the message to find the object you should not have serialized: axios responses, Express req, React events, timers.">
     <meta property="og:url" content="https://jsondevtools.org/blog/json-circular-reference.html">
     <meta property="og:type" content="article">
     <meta name="twitter:card" content="summary_large_image">
@@ -18,7 +17,7 @@
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     <meta name="twitter:image" content="https://jsondevtools.org/og-image.png">
-    <title>JSON Circular Reference Error &ndash; Cause and Fix</title>
+    <title>TypeError: Converting circular structure to JSON: Read the Path, Then Fix It</title>
     <link rel="stylesheet" href="../css/styles.css">
     <link rel="stylesheet" href="../css/dark-mode.css">
     <link rel="stylesheet" href="../css/blog.css">
@@ -33,7 +32,7 @@
       "itemListElement": [
         { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://jsondevtools.org/" },
         { "@type": "ListItem", "position": 2, "name": "Blog", "item": "https://jsondevtools.org/blog/" },
-        { "@type": "ListItem", "position": 3, "name": "JSON Circular Reference Error", "item": "https://jsondevtools.org/blog/json-circular-reference.html" }
+        { "@type": "ListItem", "position": 3, "name": "TypeError: Converting circular structure to JSON", "item": "https://jsondevtools.org/blog/json-circular-reference.html" }
       ]
     }
     </script>
@@ -41,11 +40,12 @@
     {
       "@context": "https://schema.org",
       "@type": "Article",
-      "headline": "JSON Circular Reference Error – Cause and Fix",
-      "description": "Circular references occur when an object references itself, making it impossible to serialize to JSON. Learn the causes and solutions.",
+      "headline": "TypeError: Converting circular structure to JSON",
+      "description": "JSON.stringify found an object that leads back to itself. How to read the property path and constructor names in the V8 message, and verified fixes for axios responses, Express req and res, React events, timers, your own classes and Python.",
+      "image": "https://jsondevtools.org/og-image.png",
       "author": { "@type": "Person", "name": "Pasindu Ishan", "url": "https://jsondevtools.org/about.html" },
       "datePublished": "2026-05-05",
-      "dateModified": "2026-10-10",
+      "dateModified": "2026-12-03",
       "publisher": { "@type": "Organization", "name": "JSON Dev Tools", "url": "https://jsondevtools.org/" }
     }
     </script>
@@ -56,18 +56,51 @@
       "mainEntity": [
         {
           "@type": "Question",
-          "name": "What is a circular reference in JSON?",
-          "acceptedAnswer": { "@type": "Answer", "text": "A circular reference occurs when an object contains a property that points back to itself, either directly or through a chain of references. JSON.stringify cannot serialize this because it would produce an infinitely deep structure." }
+          "name": "What does 'Converting circular structure to JSON' mean?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "JSON.stringify reached an object it was already in the middle of serializing, so the data contains a loop. JSON text is a tree and has no way to say 'the same object again', so the call throws a TypeError instead of recursing forever. In real code the loop is usually inside a library object you did not mean to serialize, such as an HTTP response, an Express request or a DOM element."
+          }
         },
         {
           "@type": "Question",
-          "name": "How do I fix 'Converting circular structure to JSON'?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Remove the circular reference before serializing: delete the back-reference property, use a replacer function to skip seen objects, or use a library like flatted or json-stringify-safe that serializes circular structures with placeholders." }
+          "name": "How do I read 'starting at object with constructor ... closes the circle'?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "The arrow line names the first object of the loop, which is not necessarily the value you passed in. Each line starting with a bar is one step around the loop, and the last line names the property that points back to the start. The constructor names tell you what kind of object it is: ClientRequest or IncomingMessage means an HTTP response object, Socket and HTTPParser mean an Express req or res, FiberNode means a React DOM element, Timeout means a timer handle."
+          }
         },
         {
           "@type": "Question",
-          "name": "Where do circular references commonly come from?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Common sources include: parent-child object relationships (child.parent = parent), Express req/res objects, DOM node references stored in JavaScript objects, ORM model instances with back-relations, and custom event emitters." }
+          "name": "Why do I get this error with axios?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "You serialized the whole axios response, or error.response or error.request, instead of the body. Those objects hold Node.js ClientRequest, IncomingMessage and Socket objects that point at each other. Serialize response.data. For a caught error, error.response.data is the server's body, and the AxiosError itself has a toJSON() method, so JSON.stringify(error) works."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Why does the WeakSet replacer turn some of my data into [Circular]?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "A replacer that remembers every object it has seen cannot tell a loop from an object that is simply used twice, such as one address object used for both billing and shipping. The second use is replaced even though there is no cycle. Track only the ancestors on the current path instead, as the replacer MDN gives on its cyclic object value page does (shown in Fix 4)."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Can I serialize a circular structure and get it back?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Not as standard JSON. The flatted package encodes the references as indexes and parse() restores the same loops, but only flatted can read its output. For a deep copy in memory, structuredClone() keeps circular references and needs no serialization at all. For data sent to another service, replace object references with ids."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "What is the Python equivalent of this error?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "json.dumps raises ValueError: Circular reference detected. Passing check_circular=False does not fix it; it turns it into a RecursionError. Break the loop the same way as in JavaScript, by serializing ids or a hand-picked dict instead of the linked objects."
+          }
         }
       ]
     }
@@ -83,142 +116,374 @@
             <nav class="breadcrumb" aria-label="Breadcrumb">
                 <a href="/">Home</a> &rsaquo;
                 <a href="./">Blog</a> &rsaquo;
-                <span>JSON Circular Reference Error</span>
+                <span>Converting circular structure to JSON</span>
             </nav>
-            <h1>JSON Circular Reference Error &ndash; Cause and Fix</h1>
+            <h1>TypeError: Converting circular structure to JSON</h1>
             <div class="article-meta-author">By <a href="../about.html">Pasindu Ishan</a> &middot; Senior Software Engineer, Data Streaming</div>
-            <div class="article-meta">Published May 2026 &middot; Updated July 2026 &middot; 5 min read</div>
+            <div class="article-meta">Published May 2026 &middot; Updated December 2026 &middot; 10 min read</div>
         </div>
     </header>
 
     <main>
         <article class="blog-article">
 
-
-            <p>If you call <code>JSON.stringify()</code> on an object and get <code>TypeError: Converting circular structure to JSON</code>, the object contains a reference loop &mdash; somewhere in the data, an object points back to itself. JSON is a tree format; it cannot represent cycles.</p>
-
-            <h2>What a circular reference looks like</h2>
-            <div class="code-block">
-                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre>const parent = { name: "parent" };
-const child  = { name: "child" };
-
-parent.child = child;
-child.parent = parent;  // circular: child points back to parent
-
-JSON.stringify(parent);
-// TypeError: Converting circular structure to JSON
-//   --> starting at object with constructor 'Object'
-//   |     property 'child' -> object with constructor 'Object'
-//   --- property 'parent' closes the circle</pre>
+            <div style="background:var(--light-bg);border:1px solid var(--border-color);border-left:4px solid var(--primary-color);border-radius:8px;padding:1rem 1.5rem;margin:0 0 1.5rem;">
+                <p style="margin:0 0 0.5rem;"><strong>Quick answer</strong></p>
+                <ul style="margin:0;padding-left:1.25rem;">
+                    <li>Read the <strong>constructor names</strong> in the message. <code>ClientRequest</code>, <code>Socket</code>, <code>FiberNode</code> or <code>Timeout</code> mean you serialized a library object by accident. <a href="#decode">Decode table</a>.</li>
+                    <li>axios: send <code>response.data</code>, not <code>response</code>. Express: never <code>res.json(req)</code>. React: store <code>e.target.value</code>, not <code>e</code> or <code>e.target</code>. <a href="#wrapper">Fix 1</a>.</li>
+                    <li>Your own objects (parent pointers, graphs, ORM relations): give the class a <code>toJSON()</code> or serialize ids. <a href="#own-data">Fix 3</a>.</li>
+                    <li>Just logging? <code>console.log</code> already handles cycles. If you need a replacer, don't use the common <code>WeakSet</code> one: it also hides data that is not circular. <a href="#logging">Fix 4</a>.</li>
+                </ul>
             </div>
 
-            <h2>Common sources of circular references</h2>
+            <h2>The exact error</h2>
+            <p>Node.js 12 and later, and Chrome, print the loop they found under the message. Older Node.js and other browsers print one line:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre># Node.js 12+ and Chrome; captured on Node.js 22.23.5 and Chromium 158
+TypeError: Converting circular structure to JSON
+    --&gt; starting at object with constructor 'Object'
+    |     property 'child' -&gt; object with constructor 'Object'
+    --- property 'parent' closes the circle
+
+# Node.js 11 and earlier (V8 7.0 template, no path)
+TypeError: Converting circular structure to JSON
+
+# Firefox and Safari, as listed on MDN (not runtime-verified here)
+TypeError: cyclic object value
+TypeError: JSON.stringify cannot serialize cyclic structures.
+
+# Python 3.13.18, json.dumps
+ValueError: Circular reference detected</pre>
+            </div>
+            <p><code>JSON.stringify()</code> was walking your value and reached an object it was already in the middle of serializing. JSON text is a tree, so there is no way to write "the same object again", and the call throws instead of recursing forever. In application code the loop is rarely in your data: it is usually inside an HTTP response, a request, a DOM element or a timer that ended up in the value by accident.</p>
+            <p>The path under the message is a V8 feature. The <code>CircularStructure</code> template in the V8 source is <code>"Converting circular structure to JSON"</code> in Node.js 11.15.0 (V8 7.0) and gains a <code>%</code> placeholder for the path in Node.js 12.0.0 (V8 7.4). If you only see the first line on a server, you are on an old Node.js; on the client, try the same code in Chrome to get the path.</p>
+
+            <h2>Anatomy of the message</h2>
+            <p>Each line of the path has one job. Taking the example above:</p>
             <ul>
-                <li><strong>ORM / database model instances</strong> &mdash; when an entity has a <code>parent</code> or <code>author</code> back-reference that points to the root object.</li>
-                <li><strong>Express.js <code>req</code> and <code>res</code> objects</strong> &mdash; these contain many internal circular references. Never try to stringify them directly.</li>
-                <li><strong>DOM nodes stored in JS objects</strong> &mdash; a DOM node's <code>parentNode</code> and <code>childNodes</code> form a tree with back-pointers.</li>
-                <li><strong>Event emitter instances</strong> &mdash; many Node.js EventEmitter-based objects hold internal references that loop back.</li>
-                <li><strong>Linked lists and graphs</strong> &mdash; any data structure where nodes reference each other.</li>
+                <li><strong><code>--&gt; starting at object with constructor 'Object'</code></strong> is the first object <em>of the loop</em>. It is often not the value you passed in. <code>JSON.stringify({ list: a })</code> where <code>a</code> is in a loop starts at <code>a</code>, and the outer object is never mentioned.</li>
+                <li><strong><code>|     property 'child' -&gt; ...</code></strong> lines are the steps around the loop, in order. Array elements appear as <code>index 1 -&gt; ...</code> instead of <code>property</code>.</li>
+                <li><strong><code>|     ...</code></strong> means V8 cut the middle of a long loop. You see the first steps and the last one.</li>
+                <li><strong><code>--- property 'parent' closes the circle</code></strong> is the back-reference: the property whose value is the object on the arrow line. In your own data, this is the property to leave out.</li>
+                <li><strong><code>constructor 'X'</code></strong> is the class of each object. This is the most useful part: it tells you <em>what</em> you serialized, which is usually enough to know the fix without debugging.</li>
             </ul>
-
-            <h2>Fix 1 &mdash; remove the back-reference before serializing</h2>
-            <p>The cleanest solution is to not include the circular property in the output at all:</p>
+            <p>Here is a loop through an array and one through a class, both from Node.js 22.23.5:</p>
             <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre>const safeChild = { name: child.name }; // copy only what you need
-JSON.stringify({ name: parent.name, child: safeChild }); // works</pre>
+<pre>const users = [{ id: 1, name: 'Ana' }];
+const posts = [{ id: 10, title: 'Hi', author: users[0] }];
+users[0].posts = posts;
+JSON.stringify(users);
+// TypeError: Converting circular structure to JSON
+//     --&gt; starting at object with constructor 'Object'
+//     |     property 'posts' -&gt; object with constructor 'Array'
+//     |     index 0 -&gt; object with constructor 'Object'
+//     --- property 'author' closes the circle
+
+class Node1 { constructor() { this.next = null; } }
+const a = new Node1(), b = new Node1(), c = new Node1();
+a.next = b; b.next = c; c.next = a;
+JSON.stringify({ list: a });
+// TypeError: Converting circular structure to JSON
+//     --&gt; starting at object with constructor 'Node1'
+//     |     property 'next' -&gt; object with constructor 'Node1'
+//     |     property 'next' -&gt; object with constructor 'Node1'
+//     --- property 'next' closes the circle</pre>
             </div>
 
-            <h2>Fix 2 &mdash; use a replacer function to skip seen objects</h2>
-            <p>If you do not know in advance which property is circular, use a replacer that tracks visited objects and replaces any back-reference with a placeholder:</p>
+            <h2 id="decode">Decode the constructor names</h2>
+            <p>Every row below was reproduced on Node.js 22.23.5 or Chromium 158. If your message shows one of these classes, the loop is not in your data, and you need to serialize less, not write a smarter serializer:</p>
+            <div style="overflow-x:auto;">
+            <table>
+                <thead>
+                    <tr><th>Constructors in the path</th><th>What you serialized</th><th>Fix</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td><code>ClientRequest</code> &rarr; <code>IncomingMessage</code>, or <code>Agent</code> &rarr; <code>_httpMessage</code></td><td>A whole HTTP response object: an axios <code>response</code>, <code>error.response</code> or <code>error.request</code></td><td>Use <code>response.data</code></td></tr>
+                    <tr><td><code>Socket</code> &rarr; <code>HTTPParser</code></td><td>An Express <code>req</code> or <code>res</code>, or a response object from an in-flight request</td><td>Pick the fields you need</td></tr>
+                    <tr><td><code>HTMLInputElement</code> (or another element) &rarr; <code>__reactFiber$&hellip;</code> &rarr; <code>FiberNode</code></td><td>A React event or <code>e.target</code>, often stored in state</td><td>Use <code>e.target.value</code></td></tr>
+                    <tr><td><code>Timeout</code> &rarr; <code>TimersList</code></td><td>The handle returned by <code>setTimeout</code> or <code>setInterval</code> in Node.js</td><td>Keep handles out of serialized state</td></tr>
+                    <tr><td><code>Object</code>, <code>Array</code> or your own class name</td><td>Your own data: parent pointers, graphs, ORM relations</td><td><code>toJSON()</code> or ids (<a href="#own-data">Fix 3</a>)</td></tr>
+                </tbody>
+            </table>
+            </div>
+            <p>The exact path for the same kind of object is not stable. An axios response gave three different paths in our tests, depending on whether the request had finished and whether keep-alive was on: <code>ClientRequest &rarr; res &rarr; req</code>, <code>Agent &rarr; sockets &rarr; &hellip; &rarr; _httpMessage &rarr; agent</code>, and <code>Socket &rarr; parser &rarr; socket</code>. Forum posts also report <code>ClientRequest &rarr; socket &rarr; TLSSocket &rarr; _httpMessage</code> for HTTPS. Don't match the whole path; match the class names.</p>
+
+            <h2 id="wrapper">Fix 1: serialize the data, not the object that carries it</h2>
+            <p>This is the fix for every library row in the table. Tested with axios 1.22.0, Express 4.22.3 and React 18.3.1:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre>// axios: the body is response.data
+const response = await axios.get(url);
+// res.json(response);            // throws: ClientRequest -&gt; IncomingMessage
+res.json(response.data);           // works
+
+// axios errors: the server's body is error.response.data
+try {
+  await axios.get(url);
+} catch (err) {
+  // JSON.stringify(err.response) // throws
+  console.log(JSON.stringify(err));  // works: AxiosError has toJSON()
+  // {"message":"...","name":"AxiosError","stack":"...","config":{...},"code":"ERR_BAD_REQUEST","status":404}
+  console.log(err.response.data);    // the body the server sent
+}
+
+// Express: copy what you need from req
+app.post('/echo', (req, res) =&gt; {
+  // res.json(req);               // throws: Socket -&gt; HTTPParser
+  res.json({ method: req.method, path: req.path, query: req.query, body: req.body });
+});
+
+// React: keep the value, not the event or the element
+// onChange={(e) =&gt; setLast(e.target)}   // later JSON.stringify(last) throws
+onChange={(e) =&gt; setValue(e.target.value)}</pre>
+            </div>
+            <p>The React case surprises people because a plain DOM element does <em>not</em> throw. In Chromium 158, <code>JSON.stringify(el)</code> on a new <code>&lt;input&gt;</code> element returns <code>{}</code>, because <code>JSON.stringify</code> only writes an object's own enumerable properties and an element's <code>value</code>, <code>parentNode</code> and the rest are getters on its prototype. (Other ways values go missing without an error are on <a href="../errors/json-stringify-missing-property.html">JSON.stringify drops a property</a>.) React 18 adds an own property such as <code>__reactFiber$w45h9x0l5x9</code> to every element it renders, pointing at a <code>FiberNode</code> whose <code>stateNode</code> points back at the element. That is the loop in the captured message:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre>TypeError: Converting circular structure to JSON
+    --&gt; starting at object with constructor 'HTMLInputElement'
+    |     property '__reactFiber$w45h9x0l5x9' -&gt; object with constructor 'FiberNode'
+    --- property 'stateNode' closes the circle</pre>
+            </div>
+            <p>The suffix after <code>$</code> is random per page load, so search for <code>__reactFiber</code>, not the full name.</p>
+
+            <h2 id="express">Fix 2: when Express throws it for you</h2>
+            <p><code>res.json()</code> calls <code>JSON.stringify</code> itself, so the error comes from inside Express. What happens next depends on the Express version and whether the handler is <code>async</code>:</p>
+            <ul>
+                <li><strong>Synchronous handler, Express 4.22.3 or 5.3.0:</strong> Express catches the throw and answers with status 500 and an HTML error page. The browser then fails on its own <code>res.json()</code> call with <a href="json-unexpected-token.html">Unexpected token '&lt;', "&lt;!DOCTYPE "... is not valid JSON</a>, which hides the real error. Look in the server log, not the browser console.</li>
+                <li><strong><code>async</code> handler, Express 4.22.3:</strong> the error becomes an unhandled promise rejection and the <em>whole Node.js process exits</em>.</li>
+                <li><strong><code>async</code> handler, Express 5.3.0:</strong> a rejected promise is passed to <code>next(err)</code> automatically, and the client gets a 500 like the synchronous case.</li>
+            </ul>
+            <p>The Express 4 crash, as printed by Node.js 22.23.5 (install paths shortened to <code>/app</code>):</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre>/app/node_modules/express/lib/response.js:1160
+    : JSON.stringify(value);
+           ^
+
+TypeError: Converting circular structure to JSON
+    --&gt; starting at object with constructor 'Socket'
+    |     property 'parser' -&gt; object with constructor 'HTTPParser'
+    --- property 'socket' closes the circle
+    at JSON.stringify (&lt;anonymous&gt;)
+    at stringify (/app/node_modules/express/lib/response.js:1160:12)
+    at ServerResponse.json (/app/node_modules/express/lib/response.js:271:14)
+    at /app/server.js:5:108
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+
+Node.js v22.23.5</pre>
+            </div>
+            <p>The first frame below <code>ServerResponse.json</code> is your handler. In this capture the handler passed an axios response to <code>res.json()</code>, and the loop V8 reported was the socket inside it. Apply Fix 1 there. On Express 4, also wrap async handlers or upgrade, so the next unexpected throw doesn't take the server down.</p>
+
+            <h2 id="own-data">Fix 3: your own objects point at each other</h2>
+            <p>When the path shows only <code>Object</code>, <code>Array</code> or your own classes, the loop is a design choice you made: a child that knows its parent, a post that holds its author, a doubly linked list. The loop is fine in memory. Decide what the JSON should contain, and make that the only thing serialized.</p>
+            <p>For a class, define <code>toJSON()</code>. <code>JSON.stringify</code> calls it and serializes the return value instead, so the back-reference never gets visited:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre>class TreeNode {
+  constructor(name, parent = null) {
+    this.name = name;
+    this.parent = parent;          // back-reference: needed in memory, not in JSON
+    this.children = [];
+    parent?.children.push(this);
+  }
+  toJSON() {
+    return { name: this.name, children: this.children };
+  }
+}
+
+const root = new TreeNode('root');
+new TreeNode('a', root);
+new TreeNode('b', root);
+console.log(JSON.stringify(root));
+// {"name":"root","children":[{"name":"a","children":[]},{"name":"b","children":[]}]}</pre>
+            </div>
+            <p>For relations between records, replace the object with its id. The receiver can join them again, and you stop sending the same author once per post:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre>const users = [{ id: 1, name: 'Ana' }];
+const posts = [{ id: 10, title: 'Hi', author: users[0] }];
+users[0].posts = posts;
+
+const body = posts.map(p =&gt; ({ id: p.id, title: p.title, authorId: p.author.id }));
+console.log(JSON.stringify(body));
+// [{"id":10,"title":"Hi","authorId":1}]</pre>
+            </div>
+            <p>ORM model instances work the same way: map them to plain objects with only the columns you want before <code>res.json()</code>. That also stops you from leaking fields such as password hashes that happen to be loaded on the model.</p>
+
+            <h2 id="logging">Fix 4: you only want to log it</h2>
+            <p>If the goal is to see the object, don't stringify it. <code>console.log</code> and <code>util.inspect</code> in Node.js mark the loop instead of throwing:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre>const parent = { name: 'parent' };
+const child = { name: 'child' };
+parent.child = child;
+child.parent = parent;
+console.log(parent);
+// &lt;ref *1&gt; {
+//   name: 'parent',
+//   child: { name: 'child', parent: [Circular *1] }
+// }</pre>
+            </div>
+            <p>When you do need a JSON string (a structured logger, a payload you store), use a replacer. Many pages give one that remembers every object in a <code>WeakSet</code>. That replacer is wrong for ordinary data: it cannot tell a loop from an object that is used twice, and it replaces the second use with <code>"[Circular]"</code>:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre>// The common "seen" replacer, shown to demonstrate the bug
+function seenReplacer() {
+  const seen = new WeakSet();
+  return (key, value) =&gt; {
+    if (typeof value === 'object' &amp;&amp; value !== null) {
+      if (seen.has(value)) return '[Circular]';
+      seen.add(value);
+    }
+    return value;
+  };
+}
+
+const address = { city: 'Colombo' };
+const order = { billing: address, shipping: address };   // shared, not circular
+console.log(JSON.stringify(order, seenReplacer()));
+// {"billing":{"city":"Colombo"},"shipping":"[Circular]"}   &lt;- shipping address lost</pre>
+            </div>
+            <p>Track only the objects on the current path instead. This is the replacer MDN gives on its <a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Errors/Cyclic_object_value" target="_blank" rel="noopener">cyclic object value</a> page (renamed here, with the same logic). Inside a replacer written with <code>function</code>, <code>this</code> is the object that holds the current key, so the path can be trimmed back to it before checking:</p>
             <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
 <pre>function circularReplacer() {
-    const seen = new WeakSet();
-    return (key, value) => {
-        if (typeof value === 'object' && value !== null) {
-            if (seen.has(value)) return '[Circular]';
-            seen.add(value);
-        }
-        return value;
-    };
+  const ancestors = [];
+  return function (key, value) {
+    if (typeof value !== 'object' || value === null) return value;
+    // `this` is the object holding `key`; drop ancestors that are not on this path
+    while (ancestors.length &gt; 0 &amp;&amp; ancestors[ancestors.length - 1] !== this) ancestors.pop();
+    if (ancestors.includes(value)) return '[Circular]';
+    ancestors.push(value);
+    return value;
+  };
 }
 
-JSON.stringify(parent, circularReplacer());
-// '{"name":"parent","child":{"name":"child","parent":"[Circular]"}}'</pre>
+console.log(JSON.stringify(order, circularReplacer()));
+// {"billing":{"city":"Colombo"},"shipping":{"city":"Colombo"}}
+console.log(JSON.stringify(parent, circularReplacer()));
+// {"name":"parent","child":{"name":"child","parent":"[Circular]"}}</pre>
             </div>
+            <p>It must be a <code>function</code>, not an arrow function, because an arrow function has no <code>this</code> of its own. We also checked it on arrays (<code>[1, {arr}]</code> gives <code>[1,{"arr":"[Circular]"}]</code>), on the same object twice in an array (<code>[o, o]</code> gives <code>[{},{}]</code>), and on objects with a <code>Date</code>, all on Node.js 22.23.5.</p>
 
-            <h2>Fix 3 &mdash; use a library for full circular serialization</h2>
-            <p>If you need to serialize and then deserialize circular structures (not just log them), use the <code>flatted</code> npm package, which encodes cycles as index references:</p>
+            <h2 id="roundtrip">Fix 5: you need the loops to survive</h2>
+            <p>Sometimes the cycle is the data, for example a graph you save and load. Standard JSON cannot carry it, but two tools can:</p>
+            <ul>
+                <li><strong>A deep copy in the same program:</strong> use <a href="https://developer.mozilla.org/en-US/docs/Web/API/Window/structuredClone" target="_blank" rel="noopener">structuredClone()</a>, not <code>JSON.parse(JSON.stringify(x))</code>. It keeps circular references (<code>copy.child.parent === copy</code> is <code>true</code>), but throws a <code>DataCloneError</code> on functions (the message echoes the function's source, for example <code>DataCloneError: f() {} could not be cloned.</code>) and does not keep class prototypes.</li>
+                <li><strong>Text you will parse again yourself:</strong> the <code>flatted</code> package (tested 3.5.1) writes references as indexes. The output is valid JSON, but only <code>flatted</code> can read it back as the original structure, so don't send it to a third-party API.</li>
+            </ul>
             <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
 <pre>import { stringify, parse } from 'flatted';
 
-const json = stringify(parent);   // encodes cycles
-const obj  = parse(json);         // restores the circular structure</pre>
-            </div>
-            <p>Note that the output format is not standard JSON &mdash; you can only parse it back with <code>flatted</code>.</p>
+const text = stringify(parent);
+console.log(text);
+// [{"name":"1","child":"2"},"parent",{"name":"3","parent":"0"},"child"]
 
-            <h2>Serializing only the data you need</h2>
-            <p>In practice, the best fix for API responses is to map your internal objects to plain data transfer objects (DTOs) before serialization. This prevents accidental exposure of internal references and circular structures:</p>
+const back = parse(text);
+console.log(back.child.parent === back);   // true</pre>
+            </div>
+
+            <h2>The same error in Python</h2>
+            <p><code>json.dumps</code> checks for loops too, and its message is shorter. Captured on Python 3.13.18:</p>
             <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre>// Internal model
-const user = orm.findUser(id); // has circular ORM references
+<pre>import json
+parent = {"name": "parent"}
+parent["child"] = {"name": "child", "parent": parent}
 
-// Safe DTO for the API response
-const dto = {
-  id: user.id,
-  name: user.name,
-  email: user.email
-};
+json.dumps(parent)
+# ValueError: Circular reference detected
 
-res.json(dto); // never pass the ORM model directly</pre>
+json.dumps(parent, check_circular=False)
+# RecursionError: maximum recursion depth exceeded while encoding a JSON object</pre>
             </div>
+            <p>Turning the check off does not help; it trades a clear error for a <code>RecursionError</code>, the Python cousin of JavaScript's <a href="../errors/maximum-call-stack-size-exceeded.html">Maximum call stack size exceeded</a>. Python does not print the path, so look for the back-reference yourself and fix it the same way as Fix 3. If the message instead says <code>Object of type X is not JSON serializable</code>, that is a different problem: see <a href="../errors/object-not-json-serializable.html">not JSON serializable</a>.</p>
 
-            <h2>Why the error happens at serialization, not creation</h2>
-            <p>A circular reference is perfectly legal in memory &mdash; objects pointing at each other is how linked lists, trees with parent pointers, and DOM nodes work. The problem only appears when you try to flatten that graph into text. <code>JSON.stringify</code> walks the object depth-first, and when it revisits a node it has already seen, it can't represent "the same object again" in a linear format, so it throws <code>TypeError: Converting circular structure to JSON</code>. Node.js even tells you the property path that closed the loop, which is the fastest way to find the offending back-reference. Understanding this is the key to the fix: you're not removing data the program needs, you're only deciding how to represent a shared reference when the structure is serialized.</p>
+            <h2>Debugging checklist</h2>
+            <ul style="list-style:none;padding-left:0;">
+                <li>&#10003; Read the constructor names in the path before anything else</li>
+                <li>&#10003; <code>ClientRequest</code>, <code>IncomingMessage</code>, <code>Agent</code>: serialize <code>response.data</code></li>
+                <li>&#10003; <code>Socket</code>, <code>HTTPParser</code>: something passed <code>req</code>, <code>res</code> or a response object to <code>res.json()</code></li>
+                <li>&#10003; <code>FiberNode</code> or <code>__reactFiber</code>: an event or element went into state; keep <code>e.target.value</code></li>
+                <li>&#10003; <code>Timeout</code>: a timer handle is in the object; store it somewhere else</li>
+                <li>&#10003; Only your own classes: add <code>toJSON()</code> or serialize ids</li>
+                <li>&#10003; Browser shows <code>Unexpected token '&lt;'</code> after a 500? Check the server log for this error</li>
+                <li>&#10003; Using a replacer? Make sure it isn't the <code>WeakSet</code> one that also hides shared objects</li>
+                <li>&#10003; One line, no path? Reproduce on Node.js 12+ or in Chrome to see where the loop is</li>
+            </ul>
+            <p>Once the output is clean, paste it into the <a href="../json-validator.html">JSON Validator</a> to confirm nothing else is wrong with it. Two related <code>JSON.stringify</code> throws have their own pages: <a href="../errors/bigint-not-serializable.html">Do not know how to serialize a BigInt</a>, and values that vanish silently, covered in <a href="json-undefined-value.html">undefined is not valid in JSON</a>.</p>
 
-            <h2>Circular references and structuredClone</h2>
-            <p>It's worth knowing that not every "deep copy" operation chokes on cycles the way JSON does. The modern <code>structuredClone()</code> function handles circular references natively, so if your goal is to duplicate an object in memory rather than send it over the wire, reach for that instead of the old <code>JSON.parse(JSON.stringify(obj))</code> trick &mdash; the round-trip approach not only fails on cycles, it also silently drops functions, <code>undefined</code>, and <code>Date</code> objects turn into strings. Serialization for transport is a different job: there you genuinely have to break the cycle, either by removing the back-reference before stringifying or by replacing it with an ID that the receiver can re-link. When you need to confirm the result is clean, valid JSON, paste it into the <a href="../json-validator.html">JSON Validator</a>.</p>
-
-                <div style="background:var(--light-bg); border:1px solid var(--border-color); border-radius:8px; padding:1rem 1.5rem; margin:1.5rem 0; text-align:center;">
-                    <p style="margin:0 0 0.75rem;"><strong>Try it directly in your browser &mdash; free, no signup:</strong></p>
-                    <a href="../json-validator.html" class="btn btn-primary" style="display:inline-block;">Open JSON Validator &rarr;</a>
             <section class="faq-section">
                 <h2>Frequently Asked Questions</h2>
 
                 <details>
-                    <summary>What is a circular reference in JSON?</summary>
-                    <p>A circular reference occurs when an object contains a property that points back to itself, either directly or through a chain of references. JSON.stringify cannot serialize this because it would produce an infinitely deep structure.</p>
+                    <summary>What does 'Converting circular structure to JSON' mean?</summary>
+                    <p>JSON.stringify reached an object it was already in the middle of serializing, so the data contains a loop. JSON text is a tree and has no way to say 'the same object again', so the call throws a TypeError instead of recursing forever. In real code the loop is usually inside a library object you did not mean to serialize, such as an HTTP response, an Express request or a DOM element.</p>
                 </details>
                 <details>
-                    <summary>How do I fix 'Converting circular structure to JSON'?</summary>
-                    <p>Remove the circular reference before serializing: delete the back-reference property, use a replacer function to skip seen objects, or use a library like flatted or json-stringify-safe that serializes circular structures with placeholders.</p>
+                    <summary>How do I read 'starting at object with constructor ... closes the circle'?</summary>
+                    <p>The arrow line names the first object of the loop, which is not necessarily the value you passed in. Each line starting with a bar is one step around the loop, and the last line names the property that points back to the start. The constructor names tell you what kind of object it is: ClientRequest or IncomingMessage means an HTTP response object, Socket and HTTPParser mean an Express req or res, FiberNode means a React DOM element, Timeout means a timer handle.</p>
                 </details>
                 <details>
-                    <summary>Where do circular references commonly come from?</summary>
-                    <p>Common sources include: parent-child object relationships (child.parent = parent), Express req/res objects, DOM node references stored in JavaScript objects, ORM model instances with back-relations, and custom event emitters.</p>
+                    <summary>Why do I get this error with axios?</summary>
+                    <p>You serialized the whole axios response, or error.response or error.request, instead of the body. Those objects hold Node.js ClientRequest, IncomingMessage and Socket objects that point at each other. Serialize response.data. For a caught error, error.response.data is the server's body, and the AxiosError itself has a toJSON() method, so JSON.stringify(error) works.</p>
+                </details>
+                <details>
+                    <summary>Why does the WeakSet replacer turn some of my data into [Circular]?</summary>
+                    <p>A replacer that remembers every object it has seen cannot tell a loop from an object that is simply used twice, such as one address object used for both billing and shipping. The second use is replaced even though there is no cycle. Track only the ancestors on the current path instead, as the replacer MDN gives on its cyclic object value page does (shown in Fix 4).</p>
+                </details>
+                <details>
+                    <summary>Can I serialize a circular structure and get it back?</summary>
+                    <p>Not as standard JSON. The flatted package encodes the references as indexes and parse() restores the same loops, but only flatted can read its output. For a deep copy in memory, structuredClone() keeps circular references and needs no serialization at all. For data sent to another service, replace object references with ids.</p>
+                </details>
+                <details>
+                    <summary>What is the Python equivalent of this error?</summary>
+                    <p>json.dumps raises ValueError: Circular reference detected. Passing check_circular=False does not fix it; it turns it into a RecursionError. Break the loop the same way as in JavaScript, by serializing ids or a hand-picked dict instead of the linked objects.</p>
                 </details>
             </section>
 
-                </div>                    <section class="related-tools">
-            <h2>Related Tools</h2>
+            <h2>References</h2>
             <ul>
-                                <li><a href="../json-validator.html">JSON Validator</a></li>
-                <li><a href="../formatter.html">JSON Formatter</a></li>
+                <li><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Errors/Cyclic_object_value" target="_blank" rel="noopener">TypeError: cyclic object value</a> (MDN Web Docs)</li>
+                <li><a href="https://expressjs.com/en/guide/error-handling/" target="_blank" rel="noopener">Error Handling</a> (Express documentation)</li>
+                <li><a href="https://docs.python.org/3/library/json.html#json.dump" target="_blank" rel="noopener">json.dump: check_circular</a> (Python documentation)</li>
             </ul>
-        </section>
-        <section class="related-articles">
-            <h2>Related Articles</h2>
-            <ul>
-                <li><a href="json-undefined-value.html">undefined Is Not Valid in JSON</a></li>
-                <li><a href="json-nan-infinity.html">JSON NaN and Infinity Are Not Valid</a></li>
-                <li><a href="common-json-errors.html">Common JSON Errors and How to Fix Them</a></li>
-            </ul>
-        </section>
 
+            <div class="tool-cta">
+                <h3>Check the JSON you ended up with</h3>
+                <p>Paste the output to confirm it is valid and see its structure. Nothing you paste leaves your browser.</p>
+                <div style="display:flex;gap:0.5rem;flex-wrap:wrap;justify-content:center;">
+                    <a href="../json-validator.html" class="btn btn-primary">JSON Validator</a>
+                    <a href="../formatter.html" class="btn">JSON Formatter</a>
+                    <a href="../errors.html" class="btn">All Error References</a>
+                </div>
+            </div>
+
+            <section class="related-tools">
+                <h2>Related Tools</h2>
+                <ul>
+                    <li><a href="../json-validator.html">JSON Validator</a></li>
+                    <li><a href="../formatter.html">JSON Formatter</a></li>
+                </ul>
+            </section>
+            <section class="related-articles">
+                <h2>Related Articles</h2>
+                <ul>
+                    <li><a href="../errors/maximum-call-stack-size-exceeded.html">RangeError: Maximum call stack size exceeded</a></li>
+                    <li><a href="../errors/bigint-not-serializable.html">TypeError: Do not know how to serialize a BigInt</a></li>
+                    <li><a href="../errors/json-stringify-missing-property.html">JSON.stringify drops a property</a></li>
+                    <li><a href="../errors/object-not-json-serializable.html">Object of type X is not JSON serializable (Python)</a></li>
+                    <li><a href="json-unexpected-token.html">Unexpected token '&lt;', "&lt;!DOCTYPE "... is not valid JSON</a></li>
+                    <li><a href="json-undefined-value.html">undefined Is Not Valid in JSON</a></li>
+                    <li><a href="json-nan-infinity.html">JSON NaN and Infinity Are Not Valid</a></li>
+                    <li><a href="10-json-errors.html">10 JSON Errors I See Every Week</a></li>
+                </ul>
+            </section>
 
             <div class="author-bio">
                 <strong>About the author</strong>
