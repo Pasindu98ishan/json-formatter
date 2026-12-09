@@ -4,13 +4,12 @@
     <meta charset="UTF-8">
     <link rel="icon" type="image/svg+xml" href="../favicon.svg">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Learn how to format JSON properly. Covers indentation rules, quote requirements, comma placement, nested structures, and before-and-after formatting examples.">
-    <meta name="keywords" content="how to format json, json formatting guide, json best practices, json indentation, pretty print json">
+    <meta name="description" content="Format (pretty print) JSON in the browser, JavaScript, Node, Python, jq or VS Code, with real output, plus the reformatting traps that silently change your data.">
     <meta name="author" content="Pasindu Ishan">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="https://jsondevtools.org/blog/how-to-format-json.html">
-    <meta property="og:title" content="How to Format JSON Properly &ndash; Complete Guide">
-    <meta property="og:description" content="Learn JSON formatting rules with practical examples. Indentation, quotes, commas, and nested structures explained.">
+    <meta property="og:title" content="How to Format JSON (Pretty Print): Every Method, With Real Output">
+    <meta property="og:description" content="Browser, JavaScript, Node, Python, jq and VS Code, each with the output it really prints, plus the traps that change your data: big numbers, duplicate keys, key order and jq in-place writes.">
     <meta property="og:url" content="https://jsondevtools.org/blog/how-to-format-json.html">
     <meta property="og:type" content="article">
     <meta name="twitter:card" content="summary_large_image">
@@ -18,7 +17,7 @@
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     <meta name="twitter:image" content="https://jsondevtools.org/og-image.png">
-    <title>How to Format JSON Properly &ndash; Complete Guide</title>
+    <title>How to Format JSON (Pretty Print): Every Method, With Real Output</title>
     <link rel="stylesheet" href="../css/styles.css">
     <link rel="stylesheet" href="../css/dark-mode.css">
     <link rel="stylesheet" href="../css/blog.css">
@@ -33,8 +32,21 @@
       "itemListElement": [
         { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://jsondevtools.org/" },
         { "@type": "ListItem", "position": 2, "name": "Blog", "item": "https://jsondevtools.org/blog/" },
-        { "@type": "ListItem", "position": 3, "name": "How to Format JSON Properly", "item": "https://jsondevtools.org/blog/how-to-format-json.html" }
+        { "@type": "ListItem", "position": 3, "name": "How to Format JSON", "item": "https://jsondevtools.org/blog/how-to-format-json.html" }
       ]
+    }
+    </script>
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "Article",
+      "image": "https://jsondevtools.org/og-image.png",
+      "headline": "How to Format JSON (Pretty Print): Every Method, With Real Output",
+      "description": "Format (pretty print) JSON in the browser, JavaScript, Node, Python, jq or VS Code, with real output, plus the reformatting traps that silently change your data.",
+      "author": { "@type": "Person", "name": "Pasindu Ishan", "url": "https://jsondevtools.org/about.html" },
+      "datePublished": "2026-05-22",
+      "dateModified": "2026-12-10",
+      "publisher": { "@type": "Organization", "name": "JSON Dev Tools", "url": "https://jsondevtools.org/" }
     }
     </script>
     <script type="application/ld+json">
@@ -44,33 +56,35 @@
       "mainEntity": [
         {
           "@type": "Question",
-          "name": "Why does my JSON look inconsistently indented after manual edits?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Two spaces is the most common standard and the default used by most formatters, editors, and APIs. Four spaces is also acceptable. The key is consistency throughout the file." }
-        },
-        {
-          "@type": "Question",
-          "name": "Can I format minified JSON?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Yes. Paste any minified JSON into a formatter and click Format. The tool parses the JSON and re-prints it with proper indentation and line breaks." }
+          "name": "Is formatting JSON the same as pretty printing or beautifying it?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes. Format, pretty print and beautify all mean the same thing: parse the JSON and print it again with line breaks and indentation. Minifying is the opposite operation. None of them is validation, although every formatter has to parse the input first, so it will report invalid JSON." }
         },
         {
           "@type": "Question",
           "name": "Does formatting JSON change the data?",
-          "acceptedAnswer": { "@type": "Answer", "text": "No. Formatting only changes whitespace (spaces, tabs, line breaks). The actual data — keys, values, structure — remains exactly the same." }
+          "acceptedAnswer": { "@type": "Answer", "text": "Whitespace between tokens is insignificant in JSON, so the indentation itself never changes the data. The parse-and-print round trip can, though. JavaScript rounds integers above 2^53 (12345678901234567890 becomes 12345678901234567000), every tool tested keeps only the last of two duplicate keys, Python escapes non-ASCII characters by default, and JavaScript moves integer-like keys to the front of an object." }
+        },
+        {
+          "@type": "Question",
+          "name": "How do I pretty print JSON in JavaScript?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Call JSON.stringify(data, null, 2). The third argument is the indent: a number of spaces or a string such as '\\t'. Numbers above 10 are clamped to 10 and strings are cut to 10 characters. If you start with a JSON string, parse it first: JSON.stringify(JSON.parse(text), null, 2)." }
+        },
+        {
+          "@type": "Question",
+          "name": "How do I pretty print JSON from curl?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Pipe the response into jq or Python: curl -s URL | jq . or curl -s URL | python3 -m json.tool. jq indents with 2 spaces and colours the output in a terminal; json.tool indents with 4 spaces and comes with Python, so there is nothing to install." }
+        },
+        {
+          "@type": "Question",
+          "name": "How do I format a JSON file in place?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Do not run jq . file.json > file.json. The shell truncates the file before jq reads it, so you end up with an empty file and no error. Write to a temporary file and rename it: jq . file.json > file.json.tmp && mv file.json.tmp file.json. Python's json.tool accepts the same path as input and output (python3 -m json.tool file.json file.json) and reads the input before writing. That was tested on Python 3.13.18. The exception is --json-lines, where a bad line truncates the rest of the file, so use a temp file for NDJSON." }
+        },
+        {
+          "@type": "Question",
+          "name": "Why does formatting fail with an error instead of formatting my JSON?",
+          "acceptedAnswer": { "@type": "Answer", "text": "A formatter has to parse the text before it can re-print it, so invalid JSON stops it. The error names the first problem and its position, for example 'Expected double-quoted property name in JSON at position 17' in Node and Chrome, or 'Illegal trailing comma before end of object' in Python 3.13. Fix that character and run the formatter again." }
         }
       ]
-    }
-    </script>
-    <script type="application/ld+json">
-    {
-      "@context": "https://schema.org",
-      "@type": "Article",
-      "image": "https://jsondevtools.org/og-image.png",
-      "headline": "How to Format JSON Properly – Complete Guide",
-      "description": "Learn how to format JSON properly. Covers indentation rules, quote requirements, comma placement, nested structures, and before-and-after formatting examples.",
-      "author": { "@type": "Person", "name": "Pasindu Ishan", "url": "https://jsondevtools.org/about.html" },
-      "datePublished": "2026-05-22",
-      "dateModified": "2026-05-24",
-      "publisher": { "@type": "Organization", "name": "JSON Dev Tools", "url": "https://jsondevtools.org/" }
     }
     </script>
 </head>
@@ -84,35 +98,38 @@
             <nav class="breadcrumb" aria-label="Breadcrumb">
                 <a href="/">Home</a> &rsaquo;
                 <a href="./">Blog</a> &rsaquo;
-                <span>How to Format JSON Properly</span>
+                <span>How to Format JSON</span>
             </nav>
-            <h1>How to Format JSON Properly</h1>
+            <h1>How to Format JSON (Pretty Print): Every Method, With Real Output</h1>
             <div class="article-meta-author">By <a href="../about.html">Pasindu Ishan</a> &middot; Senior Software Engineer, Data Streaming</div>
-            <div class="article-meta">Updated May 2026 &middot; 4 min read</div>
+            <div class="article-meta">Published May 2026 &middot; Updated December 2026 &middot; 9 min read</div>
         </div>
     </header>
 
     <main>
         <article class="blog-article">
 
-
-            <p class="article-lede">JSON formatting (also called pretty-printing or beautifying) parses a compact JSON string and re-serializes it with consistent indentation &mdash; typically 2 or 4 spaces. The data is identical; only the whitespace changes. Use <code>JSON.stringify(data, null, 2)</code> in JavaScript, <code>json.dumps(data, indent=2)</code> in Python, or paste your JSON into the <a href="../formatter.html">JSON Formatter</a> above for instant results.</p>
-            <div style="background:var(--light-bg);border:1px solid var(--border-color);border-radius:8px;padding:1rem 1.5rem;margin:1.5rem 0;text-align:center;">
-                <p style="margin:0 0 0.75rem;"><strong>Try it directly in your browser:</strong></p>
-                <a href="../formatter.html" class="btn btn-primary" style="display:inline-block;">Format your JSON &rarr;</a>
+            <div style="background:var(--light-bg);border:1px solid var(--border-color);border-left:4px solid var(--primary-color);border-radius:8px;padding:1rem 1.5rem;margin:0 0 1.5rem;">
+                <p style="margin:0 0 0.5rem;"><strong>Quick answer</strong></p>
+                <ul style="margin:0;padding-left:1.25rem;">
+                    <li>One-off blob: paste it into the <a href="../formatter.html">JSON Formatter</a>. Nothing you paste leaves your browser.</li>
+                    <li>JavaScript: <code>JSON.stringify(data, null, 2)</code>. Python: <code>json.dumps(data, indent=2)</code>.</li>
+                    <li>Terminal: <code>jq . file.json</code> or <code>python3 -m json.tool file.json</code>. Never <code>jq . f &gt; f</code>: it <a href="#in-place">empties the file</a>.</li>
+                    <li>Formatting is a parse-and-print round trip. Big integers, duplicate keys and key order can change on the way through. <a href="#traps">See the traps</a>.</li>
+                </ul>
             </div>
 
+            <p class="article-lede">Formatting JSON, pretty printing it and beautifying it are the same operation: a parser reads the text, and a serializer prints it again with line breaks and indentation. Whitespace between tokens has no meaning in JSON (<a href="https://www.rfc-editor.org/rfc/rfc8259" target="_blank" rel="noopener">RFC 8259</a>, section 2), so the indentation never changes your data. The round trip through a parser sometimes does, and that is the part most guides skip. Every output on this page was captured on Node.js 22.23.5, Chromium 158, Python 3.13.18 and jq 1.7.</p>
 
-            <h2>What JSON formatting actually does</h2>
-            <p>Formatting (also called pretty-printing or beautifying) parses your JSON and re-prints it with consistent indentation. It does not change your data &mdash; the JSON format is defined in <a href="https://www.rfc-editor.org/rfc/rfc8259" rel="noopener noreferrer">RFC 8259</a> and whitespace outside of strings is explicitly insignificant. The key below is identical to the minified version &mdash; only the whitespace is different:</p>
-
+            <h2>What formatting changes, and what it should not</h2>
+            <p>The same document, minified and formatted with 2-space indentation:</p>
             <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre>// Minified (machine output)
-{"user":{"name":"Jane","age":28,"roles":["admin","editor"]},"active":true}
-
-// Formatted (human readable)
-{
+<pre>{"user":{"name":"Jane","age":28,"roles":["admin","editor"]},"active":true}</pre>
+            </div>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre>{
   "user": {
     "name": "Jane",
     "age": 28,
@@ -124,120 +141,258 @@
   "active": true
 }</pre>
             </div>
+            <p>Every formatter on this page produces that layout: one member per line, each nesting level indented by one unit, and closing brackets on their own line, lined up with the line that opened them. jq defaults to two spaces and Python's <code>json.tool</code> to four; <code>JSON.stringify</code> and <code>json.dumps</code> use whatever you pass. Choose one width per project and let the tool apply it, rather than indenting by hand.</p>
 
-            <h2>The four core formatting rules</h2>
-
-            <h3>1. Always use double quotes</h3>
-            <p>Keys and string values in JSON must use double quotes. Single quotes are invalid and will cause a parse error in every JSON parser.</p>
-            <div class="code-block">
-                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre>// Valid
-{ "name": "Alice" }
-
-// Invalid &mdash; single quotes are not allowed
-{ 'name': 'Alice' }</pre>
+            <h2>Pick a method</h2>
+            <div style="overflow-x:auto;">
+            <table>
+                <thead>
+                    <tr><th>You have</th><th>Fastest method</th><th>In depth</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td>A blob from a log, a ticket or DevTools</td><td>Paste into the <a href="../formatter.html">JSON Formatter</a></td><td><a href="../json-viewer.html">JSON Viewer</a> for a collapsible tree</td></tr>
+                    <tr><td>A value in JavaScript or Node</td><td><code>JSON.stringify(data, null, 2)</code></td><td><a href="format-json-javascript.html">Format JSON in JavaScript</a></td></tr>
+                    <tr><td>A value or file in Python</td><td><code>json.dumps(data, indent=2)</code></td><td><a href="format-json-python.html">Format JSON in Python</a></td></tr>
+                    <tr><td>A file or a <code>curl</code> response in a terminal</td><td><code>jq .</code> or <code>python3 -m json.tool</code></td><td><a href="format-json-bash.html">Format JSON in Bash</a></td></tr>
+                    <tr><td>An open file in VS Code</td><td><kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>F</kbd> (Windows)</td><td><a href="#editor">Editor section</a></td></tr>
+                </tbody>
+            </table>
             </div>
 
-            <h3>2. Separate properties with commas</h3>
-            <p>Every property in an object and every element in an array must be separated by a comma &mdash; except the last one. A trailing comma after the final item is not allowed in standard JSON.</p>
+            <h2>In the browser</h2>
+            <p>For a one-off look at an API response, paste it into the <a href="../formatter.html">JSON Formatter</a>. It parses and formats in your browser, so tokens and customer data in the payload never reach a server. If the JSON is invalid you get the parser's error with a line and column instead of formatted output; the <a href="#invalid">invalid input section</a> explains how to read it. Like every tool built on JavaScript's <code>JSON.parse</code>, it rounds integers above 2<sup>53</sup>; check for <a href="#traps">large IDs</a> before you copy the output back. For a very large document, the <a href="../json-viewer.html">JSON Viewer</a> shows it as a collapsible tree, so you can open only the branch you need.</p>
+
+            <h2>In JavaScript and Node.js</h2>
+            <p><code>JSON.stringify(value, replacer, space)</code> formats when you pass the third argument. If you start from a JSON <em>string</em>, parse it first:</p>
             <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre>// Valid
-{
-  "first": "Alice",
-  "last": "Smith"
-}
+<pre>const text = '{"id":1,"tags":["x","y"]}';
 
-// Invalid &mdash; trailing comma after last property
-{
-  "first": "Alice",
-  "last": "Smith",
-}</pre>
+console.log(JSON.stringify(JSON.parse(text), null, 2));    // 2 spaces
+console.log(JSON.stringify(JSON.parse(text), null, '\t')); // tabs</pre>
             </div>
-
-            <h3>3. Use consistent indentation</h3>
-            <p>Two spaces is the most common standard. Four spaces is also widely used. What matters is consistency &mdash; pick one and stick to it throughout the file. Mixing two and four spaces in the same file is a common mistake when editing JSON manually.</p>
-
-            <h3>4. Keep nesting clear</h3>
-            <p>Each level of nesting should increase the indentation by one unit. Opening braces <code>{</code> and brackets <code>[</code> go on the same line as the key. Closing braces and brackets go on their own line, aligned with the key that opened them.</p>
+            <p>Output of the first line on Node.js 22.23.5:</p>
             <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
 <pre>{
-  "server": {
-    "host": "localhost",
-    "port": 8080,
-    "options": {
-      "timeout": 30,
-      "retries": 3
-    }
-  }
+  "id": 1,
+  "tags": [
+    "x",
+    "y"
+  ]
 }</pre>
             </div>
+            <p>The indent is capped at 10. A number above 10 is clamped, so <code>JSON.stringify({a: 1}, null, 20)</code> indents with exactly 10 spaces, and a string longer than 10 characters is cut to its first 10 (MDN documents both limits). The cap is rarely a problem in practice, but it explains why a 12-space or 16-space indent never comes out the way you asked.</p>
+            <p>To format a file from the shell with nothing but Node installed, read standard input and print the result. File descriptor <code>0</code> is standard input. Tested on Node.js 22.23.5:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre>node -p 'JSON.stringify(JSON.parse(require("fs").readFileSync(0, "utf8")), null, 2)' &lt; data.json</pre>
+            </div>
+            <p>The replacer, <code>toJSON()</code> and the values that <code>JSON.stringify</code> silently drops are covered in the <a href="json-stringify-indent.html">JSON.stringify guide</a>.</p>
 
-            <h2>Common formatting mistakes to avoid</h2>
-            <ul>
-                <li><strong>Numbers as strings</strong> &mdash; <code>"count": "42"</code> stores a string, not a number. Use <code>"count": 42</code> without quotes for numeric values.</li>
-                <li><strong>Comments</strong> &mdash; JSON does not support comments. <code>// this is a comment</code> will cause a parse error. Use a field like <code>"_comment"</code> if you need to annotate.</li>
-                <li><strong>Undefined or NaN</strong> &mdash; These JavaScript values are not valid JSON. Use <code>null</code> instead.</li>
-                <li><strong>Unescaped special characters</strong> &mdash; Newlines, tabs, and quotation marks inside strings must be escaped: <code>\n</code>, <code>\t</code>, <code>\"</code>.</li>
+            <h2>In Python</h2>
+            <p>In code, use <code>json.dumps</code> with <code>indent</code>. Add <code>ensure_ascii=False</code> if your data contains anything outside ASCII (see the <a href="#traps">traps</a> below for why):</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre>import json
+
+data = {"user": {"name": "Jane", "age": 28, "roles": ["admin", "editor"]}, "active": True}
+print(json.dumps(data, indent=2, ensure_ascii=False))</pre>
+            </div>
+            <p>From the command line, <code>json.tool</code> ships with Python. It indents with 4 spaces unless you pass another option. Options and the version each was added in, from the Python documentation: <code>--sort-keys</code> (3.5), <code>--json-lines</code> (3.8), and <code>--indent N</code>, <code>--tab</code>, <code>--no-indent</code>, <code>--compact</code> and <code>--no-ensure-ascii</code> (3.9).</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre>python3 -m json.tool data.json                              # 4 spaces
+python3 -m json.tool --indent 2 --no-ensure-ascii data.json  # 2 spaces, keep accents and emoji
+curl -s https://api.example.com/users | python3 -m json.tool # piped input works the same way</pre>
+            </div>
+            <p>If the response is not JSON at all, <code>json.tool</code> says so straight away. <code>echo 'Service Unavailable' | python3 -m json.tool</code> prints <code>Expecting value: line 1 column 1 (char 0)</code> and exits with status 1, and an HTML error page starting with <code>&lt;!DOCTYPE html&gt;</code> gives the same message. That makes it a quick check of whether an endpoint is really returning JSON. The same message for an empty or HTML body is explained on <a href="../errors/jsondecodeerror-expecting-value.html">JSONDecodeError: Expecting value</a>. <code>sort_keys</code>, separators and <code>pprint</code> are covered in <a href="format-json-python.html">Format JSON in Python</a>.</p>
+
+            <h2>In the terminal with jq</h2>
+            <p><code>jq .</code> formats with 2 spaces and colours the output when it writes to a terminal. jq 1.7 options for layout:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre>jq . data.json              # 2 spaces
+jq --indent 4 . data.json   # 4 spaces (maximum 7)
+jq --tab . data.json        # tabs
+jq -S . data.json           # sort keys alphabetically
+jq -c . data.json           # the reverse: one compact line</pre>
+            </div>
+            <p>jq will not indent by more than 7. On jq 1.7, <code>jq --indent 8 . data.json</code> prints <code>jq: --indent takes a number between -1 and 7</code> and exits with status 2. Installing jq in CI, and validating with its exit code, are covered in <a href="format-json-bash.html">Format JSON in Bash</a>.</p>
+
+            <h2 id="editor">In VS Code</h2>
+            <p>Open the file and run <strong>Format Document</strong>: <kbd>Shift</kbd>+<kbd>Alt</kbd>+<kbd>F</kbd> on Windows, <kbd>Shift</kbd>+<kbd>Option</kbd>+<kbd>F</kbd> on macOS, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>I</kbd> on Linux. These shortcuts are from the VS Code JSON documentation. The editor uses your indentation settings. Files such as <code>tsconfig.json</code> and <code>settings.json</code> open in VS Code's <em>JSON with Comments</em> mode, which keeps comments. Standard JSON parsers reject comments, so code that reads those files needs a parser that understands that mode (see <a href="json-comments-not-allowed.html">JSON comments are not allowed</a>).</p>
+
+            <h2 id="invalid">When the input is not valid JSON</h2>
+            <p>A formatter cannot format what it cannot parse. Every tool here stops at the first error and tells you where it is, but each describes the error in its own words. The same two broken inputs, a trailing comma and single quotes, in each tool:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre># Input 1: {"name": "Alice",}       Input 2: {'name': 'Alice'}
+
+# Node.js 22.23.5 and Chromium 158 (V8), JSON.parse
+SyntaxError: Expected double-quoted property name in JSON at position 17 (line 1 column 18)
+SyntaxError: Expected property name or '}' in JSON at position 1 (line 1 column 2)
+
+# Python 3.13.18, python3 -m json.tool (exit status 1)
+Illegal trailing comma before end of object: line 1 column 17 (char 16)
+Expecting property name enclosed in double quotes: line 1 column 2 (char 1)
+
+# jq 1.7 (exit status 5)
+jq: parse error: Expected another key-value pair at line 1, column 18
+jq: parse error: Invalid numeric literal at line 1, column 8</pre>
+            </div>
+            <p>V8 and jq point to the character after the trailing comma. Python 3.13 names the trailing comma itself and points at it. jq's <code>Invalid numeric literal</code> for single quotes is misleading. jq does not treat <code>'</code> as a quote, so it reads <code>'name'</code> as an unquoted literal and reports it as a bad number. One more trap: jq exits with status 0 and prints nothing for completely empty input, so a pipeline that checks only jq's exit status will pass an empty response. The fixes for each mistake are on <a href="json-trailing-comma.html">trailing commas</a>, <a href="json-single-quotes.html">single quotes</a> and <a href="common-json-errors.html">common JSON errors</a>.</p>
+
+            <h2 id="traps">Reformatting traps that change your data</h2>
+            <p>Formatting <em>should</em> be cosmetic. In practice the parse-and-print round trip is where data quietly changes, and none of the top-ranking formatting guides mention it. Each case below was run through all three tools. To keep the comparisons short, each output is shown on one line with only the relevant values; the real formatted output has the same values on separate lines.</p>
+
+            <h3>Large integers lose precision in JavaScript</h3>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre># Input: {"id": 12345678901234567890, "price": 1.10}
+
+# Node.js 22.23.5 / Chromium 158
+"id": 12345678901234567000, "price": 1.1
+# Python 3.13.18
+"id": 12345678901234567890, "price": 1.1
+# jq 1.7
+"id": 12345678901234567890, "price": 1.10</pre>
+            </div>
+            <p>JavaScript numbers are 64-bit floats and are exact only up to 2<sup>53</sup>, so a 64-bit database ID is silently rounded. Python keeps integers exact but reads <code>1.10</code> as a float and prints <code>1.1</code>. jq 1.7 prints number literals exactly as written; its release notes call this a precision change, and it applies only while the number is not used in arithmetic. <code>jq '.id + 0'</code> on the same input prints <code>12345678901234567000</code>. If your JSON holds IDs larger than 2<sup>53</sup>, format it with jq or Python, not with a JavaScript-based tool. That includes this site's <a href="../formatter.html">JSON Formatter</a>: it uses the browser's <code>JSON.parse</code>, and in a test on 2026-12-10 it printed <code>12345678901234567890</code> as <code>12345678901234567000</code>.</p>
+
+            <h3>Duplicate keys collapse to the last one</h3>
+            <p>Input <code>{"a": 1, "a": 2}</code> comes out as <code>{"a": 2}</code> in Node, Python and jq, with no warning from any of them. The Python documentation states the rule: only the value of the last name-value pair is used. If a formatted file is shorter than the original, look for a duplicated key.</p>
+
+            <h3>JavaScript moves integer-like keys to the front</h3>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre># Input: {"b": 1, "10": "x", "a": 2, "2": "y"}
+
+# Node.js 22.23.5 / Chromium 158: integer keys first, in ascending order
+{"2": "y", "10": "x", "b": 1, "a": 2}
+# Python 3.13.18 and jq 1.7: input order kept
+{"b": 1, "10": "x", "a": 2, "2": "y"}</pre>
+            </div>
+            <p>JavaScript objects list integer-like keys first, in ascending numeric order, so maps keyed by numeric IDs come out reordered. Python's <code>json.tool</code> has kept input order since Python 3.5, and jq keeps it unless you pass <code>-S</code>. When you compare two files, sort both the same way (<code>jq -S</code> or <code>--sort-keys</code>), or use the <a href="../json-diff.html">JSON Diff</a> tool, which ignores key order.</p>
+
+            <h3>Python escapes non-ASCII characters by default</h3>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre># Input: {"city": "Zürich", "emoji": "🚀"}
+
+# python3 -m json.tool (default ensure_ascii=True)
+"city": "Zürich", "emoji": "🚀"
+# python3 -m json.tool --no-ensure-ascii, Node.js, jq
+"city": "Zürich", "emoji": "🚀"</pre>
+            </div>
+            <p>Both forms are valid JSON and parse to the same string, so nothing is lost. The escaped form is just hard to read and makes diffs noisy. Pass <code>ensure_ascii=False</code> (or <code>--no-ensure-ascii</code>) when people will read the output. jq has the opposite switch: <code>jq -a</code> escapes non-ASCII characters on purpose. <a href="json-string-escape.html">JSON string escaping</a> covers which characters must be escaped.</p>
+
+            <h3 id="in-place">jq . file &gt; file empties the file</h3>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre># DON'T: the shell truncates the file before jq reads it. Exit status 0, file is now 0 bytes.
+# jq . data.json &gt; data.json
+
+# Do: write a temp file, then rename
+jq . data.json &gt; data.json.tmp &amp;&amp; mv data.json.tmp data.json
+
+# Or let Python write the file itself (tested on 3.13.18)
+python3 -m json.tool --indent 2 data.json data.json</pre>
+            </div>
+            <p>The redirection runs before jq starts, so jq reads an empty file. It does not report an error, because empty input is not an error to jq. In Python 3.13, <code>json.tool</code> reads the whole input before it opens the output file, so giving it the same path for both is safe for a normal JSON document. If the document is invalid, it exits with status 1 and leaves the file unchanged.</p>
+            <p>There is one exception: <strong><code>--json-lines</code> with the same input and output path</strong>. In that mode, lines are parsed one at a time <em>after</em> the output file has been truncated. A bad line therefore stops the write partway through, and every line after it is lost. On Python 3.13.18, a three-line file whose second line had a trailing comma came back containing only line 1. For NDJSON, always write to a temp file and rename it.</p>
+
+            <h2>Formatting JSON Lines (NDJSON)</h2>
+            <p>A <code>.ndjson</code> or <code>.jsonl</code> file contains one JSON value per line, not a single document. Plain <code>json.tool</code> rejects it with <code>Extra data: line 2 column 1 (char 19)</code>, the same error explained on <a href="../errors/jsondecodeerror-extra-data.html">JSONDecodeError: Extra data</a>. Tell the tool to expect one value per line:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre>jq . events.ndjson                               # expand each line for reading
+jq -c . events.ndjson                            # keep it valid NDJSON: one compact value per line
+python3 -m json.tool --json-lines events.ndjson  # Python 3.8+</pre>
+            </div>
+            <p>Expanded output is for reading only. Once a record spans several lines, the file is no longer NDJSON, so write it back with <code>jq -c</code> or <code>--json-lines --compact</code>.</p>
+
+            <h2>Format, minify or validate?</h2>
+            <p>Format while you read, debug and review: a diff of formatted JSON shows exactly which field changed. Minify for payloads and stored blobs where size matters; the <a href="../json-minifier.html">JSON Minifier</a> and <a href="json-minify-json-for-production.html">Minify JSON for production</a> cover that direction. Validation asks a different question: is this valid JSON at all? Every formatter answers it as a side effect, because it has to parse first. Schema validation (are the right fields present, with the right types) is a separate step. <a href="json-formatter-vs-validator.html">Formatter vs validator</a> explains the difference.</p>
+
+            <h2>Checklist</h2>
+            <ul style="list-style:none;padding-left:0;">
+                <li>&#10003; Formatting fails? Read the position in the error; it points at or just after the first bad character</li>
+                <li>&#10003; IDs above 2<sup>53</sup> (9007199254740992)? Use jq or Python, not a JavaScript formatter</li>
+                <li>&#10003; Formatted file shorter than the original? Look for duplicate keys</li>
+                <li>&#10003; Comparing two files? Sort keys on both sides (<code>jq -S</code>, <code>--sort-keys</code>)</li>
+                <li>&#10003; Seeing <code>ü</code> where you expected <code>ü</code>? Pass <code>ensure_ascii=False</code></li>
+                <li>&#10003; Writing back to the same file? Use a temp file and <code>mv</code>, never <code>&gt; same-file</code></li>
+                <li>&#10003; <code>.ndjson</code> file? Use <code>jq -c</code> or <code>--json-lines</code>, not plain <code>json.tool</code></li>
             </ul>
 
-            <h2>When to format vs when to minify</h2>
-            <p>Format JSON when you are reading, debugging, or editing it. Minify JSON when you are sending it over a network or storing it in production where file size matters. You can always format minified JSON again &mdash; the data is identical.</p>
-            <p>A good workflow: validate first to catch errors, then format for review, then minify before deployment.</p>
+            <section class="faq-section">
+                <h2>Frequently Asked Questions</h2>
+                <details>
+                    <summary>Is formatting JSON the same as pretty printing or beautifying it?</summary>
+                    <p>Yes. Format, pretty print and beautify all mean the same thing: parse the JSON and print it again with line breaks and indentation. Minifying is the opposite operation. None of them is validation, although every formatter has to parse the input first, so it will report invalid JSON.</p>
+                </details>
+                <details>
+                    <summary>Does formatting JSON change the data?</summary>
+                    <p>Whitespace between tokens is insignificant in JSON, so the indentation itself never changes the data. The parse-and-print round trip can, though. JavaScript rounds integers above 2^53 (12345678901234567890 becomes 12345678901234567000), every tool tested keeps only the last of two duplicate keys, Python escapes non-ASCII characters by default, and JavaScript moves integer-like keys to the front of an object.</p>
+                </details>
+                <details>
+                    <summary>How do I pretty print JSON in JavaScript?</summary>
+                    <p>Call JSON.stringify(data, null, 2). The third argument is the indent: a number of spaces or a string such as '\t'. Numbers above 10 are clamped to 10 and strings are cut to 10 characters. If you start with a JSON string, parse it first: JSON.stringify(JSON.parse(text), null, 2).</p>
+                </details>
+                <details>
+                    <summary>How do I pretty print JSON from curl?</summary>
+                    <p>Pipe the response into jq or Python: curl -s URL | jq . or curl -s URL | python3 -m json.tool. jq indents with 2 spaces and colours the output in a terminal; json.tool indents with 4 spaces and comes with Python, so there is nothing to install.</p>
+                </details>
+                <details>
+                    <summary>How do I format a JSON file in place?</summary>
+                    <p>Do not run jq . file.json &gt; file.json. The shell truncates the file before jq reads it, so you end up with an empty file and no error. Write to a temporary file and rename it: jq . file.json &gt; file.json.tmp &amp;&amp; mv file.json.tmp file.json. Python's json.tool accepts the same path as input and output (python3 -m json.tool file.json file.json) and reads the input before writing. That was tested on Python 3.13.18. The exception is --json-lines, where a bad line truncates the rest of the file, so use a temp file for NDJSON.</p>
+                </details>
+                <details>
+                    <summary>Why does formatting fail with an error instead of formatting my JSON?</summary>
+                    <p>A formatter has to parse the text before it can re-print it, so invalid JSON stops it. The error names the first problem and its position, for example 'Expected double-quoted property name in JSON at position 17' in Node and Chrome, or 'Illegal trailing comma before end of object' in Python 3.13. Fix that character and run the formatter again.</p>
+                </details>
+            </section>
 
-            <h2>What is the difference between JSON formatting and JSON validation?</h2>
-            <p>JSON formatting changes only whitespace &mdash; indentation and line breaks &mdash; to make the document human-readable. The data, structure, keys, and values remain exactly the same. JSON validation checks whether the document follows correct JSON syntax: properly quoted keys, no trailing commas, no comments, and matching brackets. A formatter will fail silently or produce garbled output on invalid JSON; a validator will report the exact error and line number. The recommended workflow is to validate first, then format.</p>
-
-                    <section class="faq-section">
-            <h2>Frequently Asked Questions</h2>
-
-                        <details>
-                <summary>Why does my JSON look inconsistently indented after manual edits?</summary>
-                <p>Two spaces is the most widely used standard. Four spaces is also common. The important thing is to be consistent throughout the file.</p>
-            </details>
-
-                        <details>
-                <summary>Can I format minified JSON?</summary>
-                <p>Yes. Paste any minified JSON into a formatter and click Format. The tool parses the JSON and re-prints it with proper indentation and line breaks.</p>
-            </details>
-
-                        <details>
-                <summary>Does formatting JSON change the data?</summary>
-                <p>No. Formatting only changes whitespace. The actual keys, values, and structure are identical before and after formatting.</p>
-            </details>
+            <h2>References</h2>
+            <ul>
+                <li><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/JSON/stringify" target="_blank" rel="noopener">JSON.stringify()</a> (MDN Web Docs)</li>
+                <li><a href="https://docs.python.org/3/library/json.html#module-json.tool" target="_blank" rel="noopener">json: Command Line Interface</a> (Python documentation)</li>
+                <li><a href="https://github.com/jqlang/jq/releases/tag/jq-1.7" target="_blank" rel="noopener">jq 1.7 release notes</a> (jqlang/jq)</li>
+                <li><a href="https://code.visualstudio.com/docs/languages/json#_formatting" target="_blank" rel="noopener">Editing JSON with Visual Studio Code: Formatting</a> (VS Code documentation)</li>
+            </ul>
 
             <div class="tool-cta">
-                <h3>Format JSON instantly</h3>
-                <p>Paste any JSON &mdash; minified, broken, or API response &mdash; and get clean, readable output in one click. No signup, works in your browser.</p>
-                <a href="../formatter.html" class="btn">Open JSON Formatter</a>
+                <h3>Format JSON in your browser</h3>
+                <p>Paste minified JSON or an API response and get readable, indented output, or the exact line and column where it breaks. Nothing you paste leaves your browser.</p>
+                <div style="display:flex;gap:0.5rem;flex-wrap:wrap;justify-content:center;">
+                    <a href="../formatter.html" class="btn btn-primary">JSON Formatter</a>
+                    <a href="../json-viewer.html" class="btn">JSON Viewer</a>
+                    <a href="../json-minifier.html" class="btn">JSON Minifier</a>
+                </div>
             </div>
 
-            
-        </section>
-
-        <section class="related-tools">
-            <h2>Related Tools</h2>
-            <ul>
-                                <li><a href="../formatter.html">JSON Formatter</a></li>
-                <li><a href="../json-validator.html">JSON Validator</a></li>
-            </ul>
-        </section>
-        <section class="related-articles">
-            <h2>Related Articles</h2>
-            <ul>
-                <li><a href="common-json-errors.html">Common JSON Errors and How to Fix Them</a></li>
-                <li><a href="json-formatter-vs-validator.html">JSON Formatter vs JSON Validator: What Is the Difference?</a></li>
-                <li><a href="json-minify-json-for-production.html">Minify JSON for Production</a></li>
-                <li><a href="how-to-read-nested-json.html">How to Read Nested JSON Data</a></li>
-            </ul>
-        </section>
-
-
-            <div class="article-cta">
-                <p>Ready to format your json?</p>
-                <a href="../formatter.html" class="btn btn-primary">Open JSON Formatter &rarr;</a>
-            </div>
+            <section class="related-tools">
+                <h2>Related Tools</h2>
+                <ul>
+                    <li><a href="../formatter.html">JSON Formatter</a></li>
+                    <li><a href="../json-beautifier.html">JSON Beautifier</a></li>
+                    <li><a href="../json-validator.html">JSON Validator</a></li>
+                    <li><a href="../json-diff.html">JSON Diff</a></li>
+                </ul>
+            </section>
+            <section class="related-articles">
+                <h2>Related Articles</h2>
+                <ul>
+                    <li><a href="format-json-javascript.html">How to Format JSON in JavaScript &ndash; JSON.stringify with Indent</a></li>
+                    <li><a href="format-json-python.html">How to Format JSON in Python &ndash; json.dumps with indent</a></li>
+                    <li><a href="format-json-bash.html">How to Format JSON in Bash &ndash; jq, Python, and Terminal Tools</a></li>
+                    <li><a href="json-stringify-indent.html">JSON.stringify() Complete Guide: indent, replacer, reviver</a></li>
+                    <li><a href="json-formatter-vs-validator.html">JSON Formatter vs JSON Validator: What Is the Difference?</a></li>
+                    <li><a href="common-json-errors.html">Common JSON Errors and How to Fix Them</a></li>
+                    <li><a href="how-to-read-nested-json.html">How to Read Nested JSON Data</a></li>
+                </ul>
+            </section>
 
             <div class="author-bio">
                 <strong>About the author</strong>
@@ -274,4 +429,3 @@
     </script>
 </body>
 </html>
-
