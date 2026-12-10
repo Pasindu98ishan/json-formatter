@@ -46,7 +46,7 @@
       "image": "https://jsondevtools.org/og-image.png",
       "author": { "@type": "Person", "name": "Pasindu Ishan", "url": "https://jsondevtools.org/about.html" },
       "datePublished": "2026-05-22",
-      "dateModified": "2026-12-08",
+      "dateModified": "2026-12-11",
       "publisher": { "@type": "Organization", "name": "JSON Dev Tools", "url": "https://jsondevtools.org/" }
     }
     </script>
@@ -73,7 +73,7 @@
         {
           "@type": "Question",
           "name": "Does Python's json module accept invalid JSON?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Yes, in one case. json.loads accepts NaN, Infinity and -Infinity by default, and json.dumps writes them, although they are not valid JSON. A Python service can therefore send data that JSON.parse in a browser rejects. Pass allow_nan=False to json.dumps, or a parse_constant function to json.loads, to make it strict." }
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes, mainly NaN and Infinity. json.loads accepts NaN, Infinity and -Infinity by default, and json.dumps writes them, although they are not valid JSON. It also accepts duplicate keys silently, keeping the last value. A Python service can therefore send data that JSON.parse in a browser rejects. Pass allow_nan=False to json.dumps, or a parse_constant function to json.loads, to make it strict." }
         },
         {
           "@type": "Question",
@@ -111,7 +111,7 @@
                     <li>Most JSON errors are one of: a missing comma, a trailing comma, single quotes, an unquoted key, an unescaped character in a string, a value JSON does not have (<code>undefined</code>, <code>NaN</code>), or a missing bracket.</li>
                     <li>The position in the message is where the parser <em>gave up</em>. The mistake is usually at or just before it, often on the previous line. <a href="#position">How to read it</a>.</li>
                     <li>The same mistake gets different words from Node.js, Python and jq. The <a href="#table">table below</a> maps each message back to its cause.</li>
-                    <li>Some parsers accept invalid JSON: Python takes <code>NaN</code>, jq takes leading zeros and a BOM, and nothing rejects duplicate keys. <a href="#lenient">Details</a>.</li>
+                    <li>Some parsers accept invalid JSON: Python takes <code>NaN</code>, jq takes leading zeros, a BOM, <code>NaN</code> and <code>Infinity</code>, and nothing rejects duplicate keys. <a href="#lenient">Details</a>.</li>
                 </ul>
             </div>
 
@@ -324,17 +324,19 @@ jq: parse error: Unfinished JSON term at EOF at line 4, column 0</pre>
 # Node.js 22.23.5 / Chromium 158
 SyntaxError: Expected property name or '}' in JSON at position 4 (line 2 column 3)
 # Python 3.13.18
-json.decoder.JSONDecodeError: Expecting property name enclosed in double quotes: line 2 column 3 (char 4)</pre>
+json.decoder.JSONDecodeError: Expecting property name enclosed in double quotes: line 2 column 3 (char 4)
+# jq 1.7
+jq: parse error: Invalid numeric literal at line 2, column 5</pre>
             </div>
             <p>Remove the comment or move it into a <code>"_comment"</code> field. Options for keeping notes in config: <a href="json-comments-not-allowed.html">comments in JSON</a>.</p>
 
             <h2 id="lenient">Mistakes some parsers let through</h2>
             <p>A file that passes one parser can still fail another. Most JSON error guides skip this, but it is behind many "it works on my machine" JSON bugs. Tested on the same versions:</p>
             <ul>
-                <li><strong>NaN and Infinity in Python.</strong> <code>json.loads('{ "score": NaN }')</code> returns <code>{'score': nan}</code>, and <code>json.dumps({"score": float("nan")})</code> writes <code>{"score": NaN}</code>. The Python docs call this "outside the JSON spec". A Python API can therefore send a body that <code>JSON.parse</code> in the browser rejects. Make Python strict on the way out with <code>json.dumps(data, allow_nan=False)</code>, which raises <code>ValueError: Out of range float values are not JSON compliant: nan</code>.</li>
+                <li><strong>NaN and Infinity in Python and jq.</strong> <code>json.loads('{ "score": NaN }')</code> returns <code>{'score': nan}</code>, and <code>json.dumps({"score": float("nan")})</code> writes <code>{"score": NaN}</code>. The Python docs call this "outside the JSON spec". A Python API can therefore send a body that <code>JSON.parse</code> in the browser rejects. Make Python strict on the way out with <code>json.dumps(data, allow_nan=False)</code>, which raises <code>ValueError: Out of range float values are not JSON compliant: nan</code>. jq 1.7 accepts them too, but changes the value: <code>jq -c . &lt;&lt;&lt; '{ "score": NaN }'</code> prints <code>{"score":null}</code> and exits 0, and <code>Infinity</code> becomes <code>1.7976931348623157e+308</code>. The NaN is silently lost, the same pattern as leading zeros below. Node rejects it: <code>Unexpected token 'N', "{ "score": NaN }" is not valid JSON</code>.</li>
                 <li><strong>Leading zeros.</strong> <code>{ "zip": 02134 }</code> fails in Node (<code>Unexpected number in JSON at position 10 (line 1 column 11)</code>) and Python (<code>Expecting ',' delimiter: line 1 column 11 (char 10)</code>), but jq 1.7 accepts it and prints <code>2134</code>, silently losing the zero. RFC 8259 says leading zeros are not allowed. Values like ZIP codes and IDs belong in strings.</li>
-                <li><strong>A byte order mark.</strong> A file saved as "UTF-8 with BOM" starts with an invisible U+FEFF. Node prints <code>Unexpected token '&#xFEFF;', "&#xFEFF;{ "ok": true }" is not valid JSON</code> (the quoted token looks empty because the BOM is invisible). Python prints <code>Unexpected UTF-8 BOM (decode using utf-8-sig): line 1 column 1 (char 0)</code>. jq accepts it. Strip it with <code>text.replace(/^﻿/, '')</code> in JavaScript, or open the file with <code>encoding='utf-8-sig'</code> in Python.</li>
-                <li><strong>Two documents in one.</strong> <code>{"a": 1}</code> followed by <code>{"a": 2}</code> on the next line is a stream, not one JSON value. Node prints <code>Unexpected non-whitespace character after JSON at position 11 (line 2 column 1)</code> and Python prints <code>Extra data: line 2 column 1 (char 11)</code>, but jq reads both as a stream. See <a href="../errors/unexpected-non-whitespace-after-json.html">Unexpected non-whitespace character after JSON</a> and <a href="json-vs-jsonl.html">JSON vs JSON Lines</a>.</li>
+                <li><strong>A byte order mark.</strong> A file saved as "UTF-8 with BOM" starts with an invisible U+FEFF. Node prints <code>Unexpected token '&#xFEFF;', "&#xFEFF;{ "ok": true }" is not valid JSON</code> (the quoted token looks empty because the BOM is invisible). Python prints <code>Unexpected UTF-8 BOM (decode using utf-8-sig): line 1 column 1 (char 0)</code>. jq accepts it. Strip it with <code>text.replace(/^\uFEFF/, '')</code> in JavaScript, or open the file with <code>encoding='utf-8-sig'</code> in Python.</li>
+                <li><strong>Two documents in one.</strong> <code>{"a": 1}</code> followed by <code>{"a": 2}</code> on the next line is a stream, not one JSON value. Node prints <code>Unexpected non-whitespace character after JSON at position 9 (line 2 column 1)</code> and Python prints <code>Extra data: line 2 column 1 (char 9)</code>, but jq reads both as a stream. See <a href="../errors/unexpected-non-whitespace-after-json.html">Unexpected non-whitespace character after JSON</a> and <a href="json-vs-jsonl.html">JSON vs JSON Lines</a>.</li>
                 <li><strong>Duplicate keys.</strong> <code>{ "id": 1, "id": 2 }</code> parses without any error in all four, and the last value, <code>2</code>, wins. RFC 8259 says names SHOULD be unique and that behaviour with duplicates is unpredictable. To catch them in Python:</li>
             </ul>
             <div class="code-block">
@@ -383,7 +385,7 @@ json.loads('{ "id": 1, "id": 2 }', object_pairs_hook=no_duplicates)
 <pre>python3 -m json.tool data.json
 # Expecting ',' delimiter: line 3 column 3 (char 22)</pre>
             </div>
-            <p>Remember the caveats above: <code>json.tool</code> lets <code>NaN</code> through and jq lets leading zeros, a BOM and multiple documents through. Fix the first error, then run the check again. A parser stops at the first problem, so a file with three mistakes takes three passes. For a wider list that also covers runtime errors such as circular references, see <a href="10-json-errors.html">10 JSON errors I see every week</a>.</p>
+            <p>Remember the caveats above: <code>json.tool</code> lets <code>NaN</code> through and jq lets leading zeros, a BOM, <code>NaN</code>/<code>Infinity</code> (rewritten as <code>null</code> and a huge number) and multiple documents through. Fix the first error, then run the check again. A parser stops at the first problem, so a file with three mistakes takes three passes. For a wider list that also covers runtime errors such as circular references, see <a href="10-json-errors.html">10 JSON errors I see every week</a>.</p>
 
             <section class="faq-section">
                 <h2>Frequently Asked Questions</h2>
@@ -405,7 +407,7 @@ json.loads('{ "id": 1, "id": 2 }', object_pairs_hook=no_duplicates)
 
                 <details>
                     <summary>Does Python's json module accept invalid JSON?</summary>
-                    <p>Yes, in one case. json.loads accepts NaN, Infinity and -Infinity by default, and json.dumps writes them, although they are not valid JSON. A Python service can therefore send data that JSON.parse in a browser rejects. Pass allow_nan=False to json.dumps, or a parse_constant function to json.loads, to make it strict.</p>
+                    <p>Yes, mainly NaN and Infinity. json.loads accepts NaN, Infinity and -Infinity by default, and json.dumps writes them, although they are not valid JSON. It also accepts duplicate keys silently, keeping the last value. A Python service can therefore send data that JSON.parse in a browser rejects. Pass allow_nan=False to json.dumps, or a parse_constant function to json.loads, to make it strict.</p>
                 </details>
 
                 <details>
