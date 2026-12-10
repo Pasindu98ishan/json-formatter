@@ -45,7 +45,7 @@
       "description": "Format (pretty print) JSON in the browser, JavaScript, Node, Python, jq or VS Code, with real output, plus the reformatting traps that silently change your data.",
       "author": { "@type": "Person", "name": "Pasindu Ishan", "url": "https://jsondevtools.org/about.html" },
       "datePublished": "2026-05-22",
-      "dateModified": "2026-12-10",
+      "dateModified": "2026-12-11",
       "publisher": { "@type": "Organization", "name": "JSON Dev Tools", "url": "https://jsondevtools.org/" }
     }
     </script>
@@ -281,7 +281,7 @@ jq: parse error: Invalid numeric literal at line 1, column 8</pre>
 <pre># Input: {"city": "Zürich", "emoji": "🚀"}
 
 # python3 -m json.tool (default ensure_ascii=True)
-"city": "Zürich", "emoji": "🚀"
+"city": "Z\u00fcrich", "emoji": "\ud83d\ude80"
 # python3 -m json.tool --no-ensure-ascii, Node.js, jq
 "city": "Zürich", "emoji": "🚀"</pre>
             </div>
@@ -303,7 +303,7 @@ python3 -m json.tool --indent 2 data.json data.json</pre>
             <p>There is one exception: <strong><code>--json-lines</code> with the same input and output path</strong>. In that mode, lines are parsed one at a time <em>after</em> the output file has been truncated. A bad line therefore stops the write partway through, and every line after it is lost. On Python 3.13.18, a three-line file whose second line had a trailing comma came back containing only line 1. For NDJSON, always write to a temp file and rename it.</p>
 
             <h2>Formatting JSON Lines (NDJSON)</h2>
-            <p>A <code>.ndjson</code> or <code>.jsonl</code> file contains one JSON value per line, not a single document. Plain <code>json.tool</code> rejects it with <code>Extra data: line 2 column 1 (char 19)</code>, the same error explained on <a href="../errors/jsondecodeerror-extra-data.html">JSONDecodeError: Extra data</a>. Tell the tool to expect one value per line:</p>
+            <p>A <code>.ndjson</code> or <code>.jsonl</code> file contains one JSON value per line, not a single document. Plain <code>json.tool</code> rejects a file whose first line is <code>{"event": "login"}</code> with <code>Extra data: line 2 column 1 (char 19)</code> (18 characters, then the newline), the same error explained on <a href="../errors/jsondecodeerror-extra-data.html">JSONDecodeError: Extra data</a>. Tell the tool to expect one value per line:</p>
             <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
 <pre>jq . events.ndjson                               # expand each line for reading
@@ -321,7 +321,7 @@ python3 -m json.tool --json-lines events.ndjson  # Python 3.8+</pre>
                 <li>&#10003; IDs above 2<sup>53</sup> (9007199254740992)? Use jq or Python, not a JavaScript formatter</li>
                 <li>&#10003; Formatted file shorter than the original? Look for duplicate keys</li>
                 <li>&#10003; Comparing two files? Sort keys on both sides (<code>jq -S</code>, <code>--sort-keys</code>)</li>
-                <li>&#10003; Seeing <code>ü</code> where you expected <code>ü</code>? Pass <code>ensure_ascii=False</code></li>
+                <li>&#10003; Seeing <code>\u00fc</code> where you expected <code>ü</code>? Pass <code>ensure_ascii=False</code></li>
                 <li>&#10003; Writing back to the same file? Use a temp file and <code>mv</code>, never <code>&gt; same-file</code></li>
                 <li>&#10003; <code>.ndjson</code> file? Use <code>jq -c</code> or <code>--json-lines</code>, not plain <code>json.tool</code></li>
             </ul>
