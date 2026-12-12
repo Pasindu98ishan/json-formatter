@@ -56,3 +56,63 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+  # After each deploy, tell Bing (and other IndexNow engines) which pages
+  # changed, so new and updated pages are crawled within minutes instead of
+  # days. Only pages listed in sitemap.xml are submitted. A failure here never
+  # marks the deploy as failed.
+  indexnow:
+    needs: deploy
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 50
+
+      - name: Work out which published pages changed
+        id: changed
+        env:
+          BEFORE: ${{ github.event.before }}
+          AFTER: ${{ github.sha }}
+        run: |
+          python3 - <<'EOF'
+          import os, re, subprocess
+          before, after = os.environ['BEFORE'], os.environ['AFTER']
+          urls = []
+          if before and set(before) != {'0'}:
+              try:
+                  out = subprocess.run(['git', 'diff', '--name-only', '--diff-filter=AMR', before, after],
+                                       check=True, capture_output=True, text=True).stdout.split()
+              except subprocess.CalledProcessError:
+                  out = []
+              sitemap = set(re.findall(r'<loc>\s*([^<\s]+)\s*</loc>', open('sitemap.xml', encoding='utf-8').read()))
+              for path in out:
+                  if not path.endswith('.html'):
+                      continue
+                  if '/' in path and path.split('/')[0] not in ('blog', 'errors', 'http-status'):
+                      continue
+                  if path == 'index.html':
+                      url = 'https://jsondevtools.org/'
+                  elif path.endswith('/index.html'):
+                      url = 'https://jsondevtools.org/' + path[:-len('index.html')]
+                  else:
+                      url = 'https://jsondevtools.org/' + path
+                  if url in sitemap:
+                      urls.append(url)
+          print(f'{len(urls)} changed page(s) to submit')
+          for u in urls:
+              print('  ' + u)
+          with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
+              f.write('urls=' + ' '.join(urls) + '\n')
+          EOF
+
+      - name: Submit to IndexNow
+        if: steps.changed.outputs.urls != ''
+        run: |
+          sleep 60   # give the Pages CDN a moment to serve the new version
+          node scripts/indexnow-submit.mjs ${{ steps.changed.outputs.urls }}
