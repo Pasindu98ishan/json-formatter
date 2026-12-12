@@ -17,7 +17,7 @@ gh api "$R/commits?sha=main&per_page=30" --jq '.[] | {sha: .sha[0:7], date: .com
 gh api "$R/actions/runs?branch=main&per_page=5" --jq '.workflow_runs[] | {name, conclusion, created_at}'
 ```
 
-Also read `team/BACKLOG.md` (how many items left in "Ready") and the latest file in `team/monetization/`.
+Also read `team/opportunities/OPPORTUNITIES.md` (new High items and anything waiting on Pasindu go in "Needs you"), and `team/BACKLOG.md` (how many items left in "Ready") and the latest file in `team/monetization/`.
 
 ## Health checks (be honest)
 

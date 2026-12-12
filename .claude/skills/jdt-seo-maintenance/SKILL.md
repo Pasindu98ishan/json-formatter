@@ -32,6 +32,10 @@ Pick the **5 highest-value** pages from the failure list: the oldest, most-linke
 
 Use the general skills where they help: `seo-technical`, `seo-onpage`, `seo-content-audit`, `seo-aeo-geo`.
 
+## 2b. Growth opportunities
+
+Read `team/opportunities/OPPORTUNITIES.md`. For each item marked `Needs: SEO evaluation` with an empty or outdated **Team feedback** line, add one line: `SEO (YYYY-MM-DD): <can we realistically rank or get traffic for this, against which competitors, and how hard>`. For items Pasindu has marked **Approved** that are content work, add them to `team/BACKLOG.md` with a new ID and set the item's status to "In backlog".
+
 ## 3. Re-prioritise the backlog
 
 Re-order "Ready" so the top 4 are the best next pages. Priority order:

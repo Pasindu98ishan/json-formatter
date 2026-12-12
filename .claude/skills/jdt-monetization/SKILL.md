@@ -22,6 +22,8 @@ You run **every Saturday**. Keep at most **one open monetization PR**: if last w
 - Traffic: use an export in `team/data/` if Pasindu added one. Otherwise say "traffic unknown" and don't estimate.
 - Ad network readiness: Carbon Ads needs 10,000 pageviews/month; EthicalAds needs 50,000. Re-check both pages for current thresholds and note the date you checked. Recommend applying only once the numbers are met.
 
+Also read `team/opportunities/OPPORTUNITIES.md`. For each item marked `Needs: Monetization evaluation` with an empty or outdated **Team feedback** line, add one line: `Monetization (YYYY-MM-DD): <how it could earn, which programs or models, realistic or not from Sri Lanka>`. Include those edits in your weekly PR.
+
 ## 2. Research (sources fetched this run, with dates)
 
 For each candidate program: what it pays, cookie length, payout methods (**Pasindu is in Sri Lanka**; Stripe-based payouts don't work there, so check PayPal, Payoneer or bank-wire support), approval requirements, and the official signup URL. Focus on what this site's readers actually choose:
