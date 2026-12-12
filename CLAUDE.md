@@ -50,7 +50,7 @@ Pasindu is the only person who merges. He reviews PRs that carry `qa:pass`.
 - `data/error-signatures.json`: must stay 1:1 with `errors/*.html`.
 - `.claude/skills/`: role skills (`jdt-*`) plus general SEO skills (`seo-*`, `seo-aeo-geo`, `frontend-design`).
 - `team/monetization/`: monetization research briefs.
-- `team/opportunities/OPPORTUNITIES.md`: the growth opportunity backlog (new channels, tools, products, competitor gaps). SEO and Monetization add feedback to items that ask for it.
+- `team/opportunities/OPPORTUNITIES.md`: the growth opportunity backlog. It starts with a ranked "best next business" answer (jsondevtools.org is only one candidate), then new products, markets, channels and competitor gaps. SEO and Monetization add feedback to items that ask for it.
 - `team/data/`: traffic snapshots from Pasindu (aggregates only; the repo is public).
 
 ## GitHub from a Claude session
