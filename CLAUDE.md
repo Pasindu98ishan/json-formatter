@@ -2,7 +2,7 @@
 
 This repo is the source of **jsondevtools.org**: a free, privacy-first, static developer tools site (no backend; everything runs in the browser), hosted on GitHub Pages and built and owned by **Pasindu Ishan**.
 
-The site is run by a small team of scheduled Claude sessions. Every session starts with no memory of earlier runs. **This file, the skills in `.claude/skills/`, and `team/BACKLOG.md` are the team's only shared memory.** Read this file first, every run.
+The site is run by a small team of scheduled Claude sessions. Every session starts with no memory of earlier runs. **This file, the skills in `.claude/skills/`, `team/BACKLOG.md` and `team/RETRO.md` are the team's only shared memory.** Read this file first, then the "Active lessons" in `team/RETRO.md`, every run.
 
 ## The goal
 
@@ -22,7 +22,7 @@ Quality beats volume. The July 2026 batch of mass-published pages is why AdSense
 | SEO Analyst | Wednesday | `jdt-seo-maintenance` | One maintenance PR, label `team:seo`, and an updated backlog |
 | Monetization | Saturday | `jdt-monetization` | An updated research brief in one open PR, label `team:monetization` |
 | Growth & Market Research | Wednesday | `jdt-growth-research` | Opportunities added to `team/opportunities/OPPORTUNITIES.md` in one open PR, label `team:research` |
-| Manager | Sunday | `jdt-weekly-report` | A GitHub issue "Weekly report", label `team:report` |
+| Manager | Sunday | `jdt-weekly-report` | A GitHub issue "Weekly report" and a weekly retrospective PR to `team/RETRO.md`, label `team:report` |
 
 Pasindu is the only person who merges. He reviews PRs that carry `qa:pass`.
 
@@ -51,6 +51,7 @@ Pasindu is the only person who merges. He reviews PRs that carry `qa:pass`.
 - `.claude/skills/`: role skills (`jdt-*`) plus general SEO skills (`seo-*`, `seo-aeo-geo`, `frontend-design`).
 - `team/monetization/`: monetization research briefs.
 - `team/opportunities/OPPORTUNITIES.md`: the growth opportunity backlog. It starts with a ranked "best next business" answer (jsondevtools.org is only one candidate), then new products, markets, channels and competitor gaps. SEO and Monetization add feedback to items that ask for it.
+- `team/RETRO.md`: weekly retrospectives and the "Active lessons" every role follows.
 - `team/data/`: traffic snapshots from Pasindu (aggregates only; the repo is public).
 
 ## GitHub from a Claude session
