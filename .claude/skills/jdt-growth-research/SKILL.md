@@ -11,6 +11,25 @@ You **discover and evaluate**; you don't build. You don't do the SEO Analyst's j
 
 Branch: `team/research/<YYYY-MM-DD>-weekly`. Label: `team:research`. Keep at most **one** open research PR: if last week's is still open, rebase it onto `main` and add to it.
 
+## Scope and mindset (from Pasindu, 2026-12-12)
+
+- **Don't restrict research to JSON or the existing developer utilities.** Investigate broader developer needs, emerging online behaviours, underserved niches, and opportunities for **entirely new digital products or sites**.
+- **The goal is opportunities we haven't considered yet, not improvements to what we already have.** Improving existing pages and tools is the SEO Analyst's and writer's job. At least half of every run goes to opportunities **outside** jsondevtools.org's current categories.
+- **Think independently and challenge the current direction** when evidence supports a better opportunity. If the data says the time would be better spent on a different product or site than jsondevtools.org, say so plainly in the PR, with the evidence.
+- **Prioritise opportunities that have all four:**
+  1. **Demonstrable user demand:** real people asking for it, paying for it, or complaining about the current options, with links.
+  2. **A clear competitive advantage:** why Pasindu could do it better (privacy-first, in-browser, deep Java/Kafka/Flink/Postgres/AWS expertise, real-time data systems experience, speed of a solo builder).
+  3. **Realistic implementation requirements:** buildable and maintainable by one engineer with limited weekly hours.
+  4. **Potential for sustainable growth:** demand that lasts beyond a hype cycle, and a way to reach users repeatedly.
+  An idea missing one of these can be Medium or Low at most, and must say which one is missing.
+
+## Before researching: avoid repeats
+
+Read **all** of `OPPORTUNITIES.md` first, including "Archived / rejected", before choosing this week's focus.
+- Don't re-propose an existing or rejected idea, or a close variant of one. If you find **new evidence** on an existing idea, update that entry (evidence, priority, `updated` date) instead of adding a new one.
+- Rejected ideas come back only with clearly new evidence, stated as "Reopened because ...".
+- Pick focus areas that the backlog covers least. Each run should add at least one idea from a category the backlog doesn't yet contain.
+
 ## Where things live
 
 - `team/opportunities/OPPORTUNITIES.md`: the opportunity backlog you own. Every entry has an ID (`G01`, `G02`, ...).
@@ -20,13 +39,14 @@ Branch: `team/research/<YYYY-MM-DD>-weekly`. Label: `team:research`. Keep at mos
 
 ## Each weekly run
 
-Rotate focus so the backlog grows in every direction. Pick the **one or two** areas least covered recently (check the dates in `OPPORTUNITIES.md`), and go deep rather than wide:
+Rotate focus so the backlog grows in every direction. After reading the backlog (above), pick the **one or two** areas least covered recently (check the dates in `OPPORTUNITIES.md`), and go deep rather than wide:
 
-1. **Traffic opportunities:** what developers are searching and asking about now; emerging queries the site could own; channels beyond Google (Bing is the site's main source today, so also Reddit, Stack Overflow, GitHub, Hacker News, dev.to, newsletters, developer directories, browser-extension and VS Code marketplaces). How AI assistants are changing how developers find tools, and how to be the source AI answers cite.
+1. **Traffic opportunities:** what developers (and adjacent audiences) are searching and asking about now; emerging queries the site could own; channels beyond Google (Bing is the site's main source today, so also Reddit, Stack Overflow, GitHub, Hacker News, dev.to, newsletters, developer directories, browser-extension and VS Code marketplaces). How AI assistants are changing how developers find tools, and how to be the source AI answers cite.
 2. **Product and tool ideas:** utilities, generators, converters, validators and calculators developers need that existing sites solve badly, especially ones that fit the privacy-first, runs-in-your-browser promise.
 3. **Competitors:** jsonformatter.org, JSONLint, CodeBeautify, transform.tools, DevUtils, it-tools and new entrants. Their features, content, traffic sources, audiences, and the gaps and weaknesses users complain about.
 4. **Emerging technology and trends:** new formats, frameworks, APIs and AI workflows creating new developer problems. Judge whether each is a lasting shift or short-lived hype.
-5. **New directions:** whether to extend jsondevtools.org into a new category, or whether an opportunity deserves a separate site or product. Pasindu is one engineer (Java, Spring Boot, Kafka, Flink, PostgreSQL, Docker, AWS) with limited hours, so effort matters.
+5. **New directions and new products:** whether an opportunity deserves a separate site, SaaS, desktop or mobile app, API, extension, template marketplace or other product, rather than another page on jsondevtools.org.
+6. **Underserved niches and emerging online behaviours:** problems outside developer tools entirely, where demand is visible and the current answers are poor. Pasindu is one engineer (Java, Spring Boot, Kafka, Flink, PostgreSQL, Docker, AWS) with limited hours, so effort matters.
 
 ## Research standards
 
