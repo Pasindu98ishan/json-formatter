@@ -18,9 +18,10 @@ Quality beats volume. The July 2026 batch of mass-published pages is why AdSense
 | Role | Runs | Skill | Output |
 |---|---|---|---|
 | Content Writer | Mon, Tue, Thu, Fri | `jdt-content-writer` | One content PR per run, label `team:writer` |
-| QA Reviewer | Same days, about 3 hours after the writer | `jdt-qa-review` | A review comment + label `qa:pass` or `qa:changes` on each unreviewed team PR |
+| QA Reviewer | Same days, about 5 hours after the writer | `jdt-qa-review` | A review comment + label `qa:pass` or `qa:changes` on each unreviewed team PR |
 | SEO Analyst | Wednesday | `jdt-seo-maintenance` | One maintenance PR, label `team:seo`, and an updated backlog |
 | Monetization | Saturday | `jdt-monetization` | An updated research brief in one open PR, label `team:monetization` |
+| Growth & Market Research | Wednesday | `jdt-growth-research` | Opportunities added to `team/opportunities/OPPORTUNITIES.md` in one open PR, label `team:research` |
 | Manager | Sunday | `jdt-weekly-report` | A GitHub issue "Weekly report", label `team:report` |
 
 Pasindu is the only person who merges. He reviews PRs that carry `qa:pass`.
@@ -49,6 +50,8 @@ Pasindu is the only person who merges. He reviews PRs that carry `qa:pass`.
 - `data/error-signatures.json`: must stay 1:1 with `errors/*.html`.
 - `.claude/skills/`: role skills (`jdt-*`) plus general SEO skills (`seo-*`, `seo-aeo-geo`, `frontend-design`).
 - `team/monetization/`: monetization research briefs.
+- `team/opportunities/OPPORTUNITIES.md`: the growth opportunity backlog (new channels, tools, products, competitor gaps). SEO and Monetization add feedback to items that ask for it.
+- `team/data/`: traffic snapshots from Pasindu (aggregates only; the repo is public).
 
 ## GitHub from a Claude session
 
@@ -69,7 +72,7 @@ Push with `git -c push.negotiate=true push -u origin <branch>`. A PR and an issu
 
 ## Labels
 
-`team:writer`, `team:seo`, `team:monetization`, `team:report`, `qa:pass`, `qa:changes`, `needs-pasindu` (blocked on a decision or signup only he can do).
+`team:writer`, `team:seo`, `team:monetization`, `team:research`, `team:report`, `qa:pass`, `qa:changes`, `needs-pasindu` (blocked on a decision or signup only he can do).
 
 ## Writing style for pages
 
