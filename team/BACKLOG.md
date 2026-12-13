@@ -54,7 +54,7 @@ Fix the existing pages first. Thin and duplicate pages are the "low value conten
 
 These are where affiliate links make sense, because the reader is choosing a tool or a host. Don't build them until the first `jdt-monetization` brief (`team/monetization/`) says which programs exist and Pasindu has approved them. Until then they stay out of "Ready".
 
-- **A01:** Postman vs Insomnia vs Bruno (the planned controlled monetization experiment from `PHASE_7_PROPOSAL.md`). One page, `rel="sponsored nofollow"`, a disclosure line.
+- **A01:** Postman vs Insomnia vs Bruno (the planned controlled monetization experiment from `PHASE_7_PROPOSAL.md`). One page, `rel="sponsored nofollow"`, a disclosure line. **Parked by Pasindu (2026-12-13, weekly report #20):** don't ship it, not even as a plain traffic page. Don't ask again unless something changes, such as one of the three tools launching an affiliate program.
 - **A02:** Where to host a side project in 2026 (free and cheap tiers). Prices only from official pages, with a "verified YYYY-MM-DD" stamp.
 - **A03:** Deploy a Dockerized app cheaply. Links back to the Docker error pages.
 - **A04:** Deploy a Node.js app. Links back to the Node error pages.

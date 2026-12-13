@@ -6,6 +6,12 @@ Pasindu fills this in. The Monetization role only places links for programs list
 |---|---|---|---|---|
 | _(none yet)_ | | | | |
 
+## Payout accounts
+
+| Account | Status | Date | Notes |
+|---|---|---|---|
+| Payoneer | **Ready** (Pasindu has an account) | 2026-12-13 | Confirmed on weekly report #20. Programs that pay by Payoneer (for example Contabo on CJ) can be recommended. PayPal is still postponed (see below). |
+
 ## Rejected or postponed
 
 | Program / network | Date | Status | Notes |
