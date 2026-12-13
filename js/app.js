@@ -171,7 +171,7 @@ function handleFormat() {
         const indent = parseInt(document.getElementById('indentSelect')?.value || '2');
         const sortKeys = document.getElementById('sortKeysToggle')?.checked;
         let formatted = beautifyJSON(input, indent);
-        if (sortKeys) formatted = sortJSONKeys(formatted);
+        if (sortKeys) formatted = sortJSONKeys(formatted, indent);
         setOutput(formatted);
         trackEvent('format_json', { indent, sort_keys: sortKeys });
         treeViewer.render(formatted);
@@ -426,7 +426,7 @@ function autoFormat() {
         const indent = parseInt(document.getElementById('indentSelect')?.value || '2');
         const sortKeys = document.getElementById('sortKeysToggle')?.checked;
         let formatted = beautifyJSON(input, indent);
-        if (sortKeys) formatted = sortJSONKeys(formatted);
+        if (sortKeys) formatted = sortJSONKeys(formatted, indent);
         setOutput(formatted);
         if (treeViewer) treeViewer.render(formatted);
         clearError();

@@ -43,7 +43,7 @@
       "description": "Format (pretty print) JSON in the browser, JavaScript, Node, Python, jq or VS Code, with real output, plus the reformatting traps that silently change your data.",
       "author": { "@type": "Person", "name": "Pasindu Ishan", "url": "https://jsondevtools.org/about.html" },
       "datePublished": "2026-05-22",
-      "dateModified": "2026-12-11",
+      "dateModified": "2026-12-13",
       "publisher": { "@type": "Organization", "name": "JSON Dev Tools", "url": "https://jsondevtools.org/" }
     }
     </script>
@@ -158,7 +158,7 @@
             </div>
 
             <h2>In the browser</h2>
-            <p>For a one-off look at an API response, paste it into the <a href="../formatter.html">JSON Formatter</a>. It parses and formats in your browser, so tokens and customer data in the payload never reach a server. If the JSON is invalid you get the parser's error with a line and column instead of formatted output; the <a href="#invalid">invalid input section</a> explains how to read it. Like every tool built on JavaScript's <code>JSON.parse</code>, it rounds integers above 2<sup>53</sup>; check for <a href="#traps">large IDs</a> before you copy the output back. For a very large document, the <a href="../json-viewer.html">JSON Viewer</a> shows it as a collapsible tree, so you can open only the branch you need.</p>
+            <p>For a one-off look at an API response, paste it into the <a href="../formatter.html">JSON Formatter</a>. It parses and formats in your browser, so tokens and customer data in the payload never reach a server. If the JSON is invalid you get the parser's error with a line and column instead of formatted output; the <a href="#invalid">invalid input section</a> explains how to read it. It checks the input with the browser's <code>JSON.parse</code>, but it lays out your original text, so <a href="#traps">large IDs</a>, key order and duplicate keys come out exactly as you pasted them. For a very large document, the <a href="../json-viewer.html">JSON Viewer</a> shows it as a collapsible tree, so you can open only the branch you need.</p>
 
             <h2>In JavaScript and Node.js</h2>
             <p><code>JSON.stringify(value, replacer, space)</code> formats when you pass the third argument. If you start from a JSON <em>string</em>, parse it first:</p>
@@ -256,7 +256,7 @@ jq: parse error: Invalid numeric literal at line 1, column 8</pre>
 # jq 1.7
 "id": 12345678901234567890, "price": 1.10</pre>
             </div>
-            <p>JavaScript numbers are 64-bit floats and are exact only up to 2<sup>53</sup>, so a 64-bit database ID is silently rounded. Python keeps integers exact but reads <code>1.10</code> as a float and prints <code>1.1</code>. jq 1.7 prints number literals exactly as written; its release notes call this a precision change, and it applies only while the number is not used in arithmetic. <code>jq '.id + 0'</code> on the same input prints <code>12345678901234567000</code>. If your JSON holds IDs larger than 2<sup>53</sup>, format it with jq or Python, not with a JavaScript-based tool. That includes this site's <a href="../formatter.html">JSON Formatter</a>: it uses the browser's <code>JSON.parse</code>, and in a test on 2026-12-10 it printed <code>12345678901234567890</code> as <code>12345678901234567000</code>.</p>
+            <p>JavaScript numbers are 64-bit floats and are exact only up to 2<sup>53</sup>, so a 64-bit database ID is silently rounded. Python keeps integers exact but reads <code>1.10</code> as a float and prints <code>1.1</code>. jq 1.7 prints number literals exactly as written; its release notes call this a precision change, and it applies only while the number is not used in arithmetic. <code>jq '.id + 0'</code> on the same input prints <code>12345678901234567000</code>. If your JSON holds IDs larger than 2<sup>53</sup>, format it with jq or Python, or with a formatter that keeps number literals, not with a tool that round-trips through <code>JSON.parse</code> and <code>JSON.stringify</code>. This site's <a href="../formatter.html">JSON Formatter</a> used to be one of those: in a test on 2026-12-10 it printed <code>12345678901234567890</code> as <code>12345678901234567000</code>. Since December 2026 it re-lays out the original tokens instead, so the ID comes out unchanged.</p>
 
             <h3>Duplicate keys collapse to the last one</h3>
             <p>Input <code>{"a": 1, "a": 2}</code> comes out as <code>{"a": 2}</code> in Node, Python and jq, with no warning from any of them. The Python documentation states the rule: only the value of the last name-value pair is used. If a formatted file is shorter than the original, look for a duplicated key.</p>
@@ -316,7 +316,7 @@ python3 -m json.tool --json-lines events.ndjson  # Python 3.8+</pre>
             <h2>Checklist</h2>
             <ul style="list-style:none;padding-left:0;">
                 <li>&#10003; Formatting fails? Read the position in the error; it points at or just after the first bad character</li>
-                <li>&#10003; IDs above 2<sup>53</sup> (9007199254740992)? Use jq or Python, not a JavaScript formatter</li>
+                <li>&#10003; IDs above 2<sup>53</sup> (9007199254740992)? Use jq, Python or a formatter that keeps number literals, not a <code>JSON.parse</code> round trip</li>
                 <li>&#10003; Formatted file shorter than the original? Look for duplicate keys</li>
                 <li>&#10003; Comparing two files? Sort keys on both sides (<code>jq -S</code>, <code>--sort-keys</code>)</li>
                 <li>&#10003; Seeing <code>\u00fc</code> where you expected <code>ü</code>? Pass <code>ensure_ascii=False</code></li>

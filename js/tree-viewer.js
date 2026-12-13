@@ -11,7 +11,12 @@ class JSONTreeViewer {
         if (!this.container) return;
 
         try {
-            const data = JSON.parse(jsonString);
+            // Build the tree from the original tokens (js/formatter.js), so large
+            // integers, key order and duplicate keys show exactly as written.
+            JSON.parse(jsonString); // validate
+            const data = (typeof parseJSONLossless === 'function')
+                ? parseJSONLossless(jsonString.trim())
+                : JSONTreeViewer.fromValue(JSON.parse(jsonString));
             this.container.innerHTML = '';
             
             const tree = document.createElement('div');
@@ -22,6 +27,16 @@ class JSONTreeViewer {
         } catch (error) {
             this.container.innerHTML = '<p class="tree-error">Invalid JSON - Cannot generate tree view</p>';
         }
+    }
+
+    // Wrap a plain parsed value in the node shape parseJSONLossless returns.
+    static fromValue(v) {
+        if (Array.isArray(v)) return { type: 'array', items: v.map(JSONTreeViewer.fromValue) };
+        if (v !== null && typeof v === 'object') {
+            return { type: 'object', members: Object.keys(v).map(k => ({ key: k, value: JSONTreeViewer.fromValue(v[k]) })) };
+        }
+        if (typeof v === 'string') return { type: 'string', raw: JSON.stringify(v), value: v };
+        return { type: v === null ? 'null' : typeof v, raw: String(v), value: v };
     }
 
     createNode(value, key, isRoot = false) {
@@ -93,7 +108,7 @@ class JSONTreeViewer {
             
             valueSpan.addEventListener('click', (e) => {
                 e.stopPropagation();
-                this.copyToClipboard(String(value));
+                this.copyToClipboard(value.type === 'string' ? value.value : value.raw);
             });
             
             header.appendChild(valueSpan);
@@ -102,9 +117,9 @@ class JSONTreeViewer {
             summary.className = 'tree-summary';
             
             if (type === 'array') {
-                summary.textContent = ` [${value.length} items]`;
+                summary.textContent = ` [${value.items.length} items]`;
             } else {
-                const keys = Object.keys(value).length;
+                const keys = value.members.length;
                 summary.textContent = ` {${keys} properties}`;
             }
             header.appendChild(summary);
@@ -119,12 +134,12 @@ class JSONTreeViewer {
             body.className = 'tree-body';
 
             if (type === 'array') {
-                value.forEach((item, index) => {
+                value.items.forEach((item, index) => {
                     body.appendChild(this.createNode(item, `[${index}]`));
                 });
             } else {
-                Object.keys(value).forEach((key) => {
-                    body.appendChild(this.createNode(value[key], key));
+                value.members.forEach((m) => {
+                    body.appendChild(this.createNode(m.value, m.key));
                 });
             }
 
@@ -134,32 +149,17 @@ class JSONTreeViewer {
         return node;
     }
 
-    getType(value) {
-        if (value === null) return 'null';
-        if (Array.isArray(value)) return 'array';
-        if (typeof value === 'string') return 'string';
-        if (typeof value === 'number') return 'number';
-        if (typeof value === 'boolean') return 'boolean';
-        if (typeof value === 'object') return 'object';
-        return 'unknown';
+    getType(node) {
+        return node && node.type ? node.type : 'unknown';
     }
 
-    formatValue(value) {
-        const type = this.getType(value);
-        
-        if (type === 'string') {
-            return `"${String(value).substring(0, 100)}${String(value).length > 100 ? '...' : ''}"`;
+    formatValue(node) {
+        if (node.type === 'string') {
+            const s = node.value;
+            return `"${s.substring(0, 100)}${s.length > 100 ? '...' : ''}"`;
         }
-        if (type === 'number') {
-            return String(value);
-        }
-        if (type === 'boolean') {
-            return value ? 'true' : 'false';
-        }
-        if (type === 'null') {
-            return 'null';
-        }
-        return String(value).substring(0, 50);
+        // Numbers, booleans and null: the literal exactly as written.
+        return node.raw;
     }
 
     copyToClipboard(text) {
