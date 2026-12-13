@@ -1,9 +1,9 @@
-// Google Consent Mode v2 defaults, set before any Google tag (AdSense, GA4)
-// requests ad or analytics cookies. Region list is the EEA + UK + EFTA states
-// that require opt-in consent; everywhere else keeps the site's existing
-// default-granted behavior unchanged. The published consent message (set up
-// in AdSense > Privacy & messaging) calls gtag('consent','update', ...) once
-// a visitor makes a choice, which is why this file only sets defaults.
+// Google Consent Mode v2 defaults for Google Analytics 4, set before the GA4
+// tag loads. Visitors in the EEA + UK + EFTA states and Switzerland stay at
+// "denied": the site shows no consent message (the AdSense/Funding Choices
+// banner was removed on 2026-12-13), so nothing ever updates these defaults
+// there and GA4 sets no cookies for them. Everywhere else keeps the existing
+// default-granted behavior.
 window.dataLayer = window.dataLayer || [];
 function gtag() { dataLayer.push(arguments); }
 window.gtag = gtag;
