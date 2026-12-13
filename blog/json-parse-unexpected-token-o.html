@@ -4,13 +4,12 @@
     <meta charset="UTF-8">
     <link rel="icon" type="image/svg+xml" href="../favicon.svg">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="JSON.parse 'Unexpected token o in JSON at position 1' means you passed an object, not a string. Why JavaScript makes it '[object Object]', and the fix.">
-    <meta name="keywords" content="unexpected token o in json at position 1, json parse unexpected token o, json parse object error, json parse not a string, json.parse object instead of string">
+    <meta name="description" content="Unexpected token o in JSON at position 1, now &quot;[object Object]&quot; is not valid JSON: JSON.parse got an object. Decode [object X] and fix fetch, axios and Express.">
     <meta name="author" content="Pasindu Ishan">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="https://jsondevtools.org/blog/json-parse-unexpected-token-o.html">
-    <meta property="og:title" content="JSON.parse 'Unexpected token o in JSON at position 1' &mdash; Cause and Fix">
-    <meta property="og:description" content="This error means you passed an already-parsed object to JSON.parse. Learn why it happens and how to fix it.">
+    <meta property="og:title" content="Unexpected token o in JSON at position 1 (&quot;[object Object]&quot; is not valid JSON)">
+    <meta property="og:description" content="JSON.parse was given an object, a Promise or an event instead of a string. Read the [object X] in the message to see which, then fix it where it was created.">
     <meta property="og:url" content="https://jsondevtools.org/blog/json-parse-unexpected-token-o.html">
     <meta property="og:type" content="article">
     <meta name="twitter:card" content="summary_large_image">
@@ -18,7 +17,7 @@
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     <meta name="twitter:image" content="https://jsondevtools.org/og-image.png">
-    <title>JSON.parse 'Unexpected token o in JSON at position 1' &ndash; Cause and Fix</title>
+    <title>Unexpected token o in JSON at position 1 (&quot;[object Object]&quot; is not valid JSON)</title>
     <link rel="stylesheet" href="../css/styles.css">
     <link rel="stylesheet" href="../css/dark-mode.css">
     <link rel="stylesheet" href="../css/blog.css">
@@ -31,7 +30,7 @@
       "itemListElement": [
         { "@type": "ListItem", "position": 1, "name": "Home", "item": "https://jsondevtools.org/" },
         { "@type": "ListItem", "position": 2, "name": "Blog", "item": "https://jsondevtools.org/blog/" },
-        { "@type": "ListItem", "position": 3, "name": "JSON.parse Unexpected token o at position 1", "item": "https://jsondevtools.org/blog/json-parse-unexpected-token-o.html" }
+        { "@type": "ListItem", "position": 3, "name": "Unexpected token o in JSON at position 1", "item": "https://jsondevtools.org/blog/json-parse-unexpected-token-o.html" }
       ]
     }
     </script>
@@ -39,12 +38,12 @@
     {
       "@context": "https://schema.org",
       "@type": "Article",
-      "headline": "JSON.parse 'Unexpected token o in JSON at position 1' — Cause and Fix",
-      "description": "This error means you passed an already-parsed object to JSON.parse. JavaScript converts it to the string '[object Object]' and the parser fails on the 'o'.",
+      "headline": "Unexpected token o in JSON at position 1 (\"[object Object]\" is not valid JSON)",
+      "description": "JSON.parse was given an object, a Promise or an event instead of a string. How to read the [object X] in the message, why V8 changed the wording, and verified fixes for fetch, axios, jQuery, Express, localStorage and WebSocket messages.",
+      "image": "https://jsondevtools.org/og-image.png",
       "author": { "@type": "Person", "name": "Pasindu Ishan", "url": "https://jsondevtools.org/about.html" },
       "datePublished": "2026-05-14",
-      "dateModified": "2026-07-23",
-      "image": "https://jsondevtools.org/og-image.png",
+      "dateModified": "2026-12-14",
       "publisher": { "@type": "Organization", "name": "JSON Dev Tools", "url": "https://jsondevtools.org/" }
     }
     </script>
@@ -56,22 +55,37 @@
         {
           "@type": "Question",
           "name": "What does 'Unexpected token o in JSON at position 1' mean?",
-          "acceptedAnswer": { "@type": "Answer", "text": "It means you passed a JavaScript object to JSON.parse() instead of a JSON string. JavaScript calls toString() on the object, producing \"[object Object]\". The JSON parser sees the opening [, then the o at position 1 which is not a valid JSON value, and throws." }
+          "acceptedAnswer": { "@type": "Answer", "text": "JSON.parse was given something that is not a string, usually an object that is already parsed. JavaScript turns it into text first, and a plain object becomes \"[object Object]\". The [ at position 0 could start a JSON array, but the o at position 1 cannot be the start of any JSON value, so parsing fails there. Use the object directly instead of parsing it again." }
         },
         {
           "@type": "Question",
-          "name": "How do I fix this error?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Check what you are passing to JSON.parse(). If it is already a JavaScript object (e.g., the return value of response.json()), you do not need to parse it again — just use it directly. Only call JSON.parse() on a string value." }
+          "name": "Why does my error say \"[object Object]\" is not valid JSON instead?",
+          "acceptedAnswer": { "@type": "Answer", "text": "It is the same error in a newer engine. Node.js 18 and earlier use the V8 template \"Unexpected token % in JSON at position %\". Node.js 20 and current Chrome quote the input instead, and V8 has a special case for four exact inputs, \"[object Object]\", \"undefined\", \"Infinity\" and \"NaN\", where it prints only the input and leaves out the token." }
         },
         {
           "@type": "Question",
-          "name": "How do I deep-clone an object using JSON?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Stringify first, then parse: const clone = JSON.parse(JSON.stringify(original)). This is the only legitimate reason to call both together on the same value." }
+          "name": "Why do I get \"[object Promise]\" is not valid JSON?",
+          "acceptedAnswer": { "@type": "Answer", "text": "You passed a Promise to JSON.parse, usually by calling res.text() or an async function without await. Add the await, or replace JSON.parse(await res.text()) with await res.json(). TypeScript catches this case: it reports that Promise<string> is not assignable to a parameter of type string." }
         },
         {
           "@type": "Question",
-          "name": "Why does JavaScript not throw an error when I pass an object to JSON.parse?",
-          "acceptedAnswer": { "@type": "Answer", "text": "JavaScript is dynamically typed and coerces arguments. When JSON.parse receives a non-string, it calls String() on the argument first, producing \"[object Object]\". The type coercion succeeds — it's the subsequent JSON parsing of that string that throws." }
+          "name": "Why does my Express server throw \"[object Object]\" is not valid JSON on a POST?",
+          "acceptedAnswer": { "@type": "Answer", "text": "If the stack trace runs through body-parser, the client sent the text [object Object] as the request body. That happens when fetch is given body: someObject instead of body: JSON.stringify(someObject) together with a Content-Type: application/json header. express.json() answers 400 and the error carries type entity.parse.failed and body \"[object Object]\". Fix the client. If the stack trace runs through your own route instead, you called JSON.parse(req.body) after express.json() had already parsed it." }
+        },
+        {
+          "@type": "Question",
+          "name": "Why does JSON.parse(localStorage.getItem(key)) fail when the value is a string?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Because the string it holds is literally \"[object Object]\". localStorage stores only strings, so setItem(key, someObject) saved the result of String(someObject) and the data was lost at write time. Write with JSON.stringify, and remove values that start with \"[object \" when you read them, because they cannot be recovered." }
+        },
+        {
+          "@type": "Question",
+          "name": "Should I check typeof before calling JSON.parse to avoid this error?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Only at a boundary where the value really can be either form, such as a third-party callback. Inside your own code, a guard hides the real bug: something is parsing the same data twice or not awaiting a Promise. Find where the value was created and decide there whether it is text or an object." }
+        },
+        {
+          "@type": "Question",
+          "name": "What is the Python equivalent of this error?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Python does not turn the object into text first, so it fails before parsing: json.loads on a dict raises TypeError: the JSON object must be str, bytes or bytearray, not dict. The cause is the same, usually json.loads(response.json()) with the requests library." }
         }
       ]
     }
@@ -89,157 +103,406 @@
                 <a href="./">Blog</a> &rsaquo;
                 <span>Unexpected token o in JSON at position 1</span>
             </nav>
-            <h1>JSON.parse 'Unexpected token o in JSON at position 1' &mdash; Cause and Fix</h1>
+            <h1>Unexpected token o in JSON at position 1 (&quot;[object Object]&quot; is not valid JSON)</h1>
             <div class="article-meta-author">By <a href="../about.html">Pasindu Ishan</a> &middot; Senior Software Engineer, Data Streaming</div>
-            <div class="article-meta">Published May 2026 &middot; Updated July 2026 &middot; 4 min read</div>
+            <div class="article-meta">Published May 2026 &middot; Updated December 2026 &middot; 9 min read</div>
         </div>
     </header>
 
     <main>
         <article class="blog-article">
 
-
-            <p>If you see <code>SyntaxError: Unexpected token 'o', "[object Obj"... is not valid JSON</code>, the cause is always the same: you passed a JavaScript object directly to <code>JSON.parse()</code> instead of a JSON string.</p>
-
-            <h2>Why the error says 'o' at position 1</h2>
-            <p><code>JSON.parse()</code> requires a string argument. When you pass something that is not a string, JavaScript calls <code>.toString()</code> on it before passing it to the parser. A plain JavaScript object has no custom <code>toString()</code>, so it inherits <code>Object.prototype.toString</code>, which returns the string <code>"[object Object]"</code>.</p>
-            <p>Now <code>JSON.parse("[object Object]")</code> runs. The parser sees <code>[</code> &mdash; a valid JSON array start &mdash; then immediately sees <code>o</code>, which is not a valid JSON value. Position 1 is the character right after the opening bracket. If the first character is <code>&lt;</code> instead, you were handed an HTML page rather than an object: see <a href="json-unexpected-token.html">Unexpected token &lt; in JSON at position 0</a>.</p>
-            <div class="code-block">
-                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre><code>const obj = { name: "Alice" };
-
-// ❌ Wrong &mdash; obj.toString() = "[object Object]"
-JSON.parse(obj);
-// SyntaxError: Unexpected token 'o', "[object Obj"... is not valid JSON
-
-// âœ… Correct &mdash; obj is already a JS object, use it directly
-console.log(obj.name); // "Alice"</code></pre>
+            <div style="background:var(--light-bg);border:1px solid var(--border-color);border-left:4px solid var(--primary-color);border-radius:8px;padding:1rem 1.5rem;margin:0 0 1.5rem;">
+                <p style="margin:0 0 0.5rem;"><strong>Quick answer</strong></p>
+                <ul style="margin:0;padding-left:1.25rem;">
+                    <li>You passed <code>JSON.parse()</code> something that is not a string. The word after <code>[object</code> says what: <code>Object</code> is already-parsed data, <code>Promise</code> is a missing <code>await</code>, <code>Mes...</code> is a WebSocket event. <a href="#decode">Decode table</a>.</li>
+                    <li><code>res.json()</code>, axios <code>res.data</code>, jQuery <code>$.getJSON</code> and Express <code>req.body</code> are already objects. Use them directly. <a href="#already-parsed">Fix 1</a>.</li>
+                    <li>Server error on a POST, with <code>body-parser</code> in the stack? The <em>client</em> sent <code>body: obj</code> without <code>JSON.stringify</code>. <a href="#client-body">Fix 4</a>.</li>
+                    <li>Failing on <code>localStorage</code>? The stored string is literally <code>"[object Object]"</code>. Fix the <code>setItem</code> call. <a href="#localstorage">Fix 5</a>.</li>
+                </ul>
             </div>
 
-            <h2>The three ways this error appears</h2>
-
-            <h3>1. Parsing an object that is already parsed</h3>
-            <p>The most common case: you fetch data, <code>response.json()</code> already returns a JavaScript object, and then you mistakenly pass that object to <code>JSON.parse()</code> again.</p>
+            <h2>The exact error</h2>
+            <p>The wording depends on the JavaScript engine version. All of these are the same mistake:</p>
             <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre><code>// ❌ Double parse &mdash; response.json() already returns an object
-const response = await fetch('/api/data');
-const data = await response.json();     // data is now a JS object
-const parsed = JSON.parse(data);        // ❌ data is NOT a string
+<pre># Node.js 20+ and current Chrome (V8 11.3+); captured on Node.js 22.23.5 and Chromium 158
+SyntaxError: "[object Object]" is not valid JSON
+SyntaxError: Unexpected token 'o', "[object Promise]" is not valid JSON
+SyntaxError: Unexpected token 'o', "[object Mes"... is not valid JSON
 
-// âœ… Just use data directly
-const parsed = data;                    // already a JS object</code></pre>
+# Node.js 18 and earlier (V8 10.2 template "Unexpected token % in JSON at position %")
+SyntaxError: Unexpected token o in JSON at position 1</pre>
             </div>
+            <p><code>JSON.parse()</code> expects a string. When it gets an object, it converts it to text first, and almost every object becomes <code>"[object Something]"</code>. The <code>[</code> could start a JSON array, but the <code>o</code> at position 1 cannot start any JSON value, so the parse fails there. The fix is never in the parse call: it is wherever the non-string came from.</p>
 
-            <h3>2. Parsing form input or state without stringifying first</h3>
+            <h2>Anatomy of the message</h2>
+            <p>An uncaught error in Node.js 22 prints the text it tried to parse, with a caret under position 1. That first line is your input after conversion to a string:</p>
             <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre><code>const formData = {
-    username: document.getElementById('username').value,
-    age: parseInt(document.getElementById('age').value)
+<pre>&lt;anonymous_script&gt;:1
+[object Promise]
+ ^
+
+SyntaxError: Unexpected token 'o', "[object Promise]" is not valid JSON
+    at JSON.parse (&lt;anonymous&gt;)
+    at file:///app/await-bad.mjs:2:19
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+
+Node.js v22.23.5</pre>
+            </div>
+            <ul>
+                <li><strong><code>Unexpected token 'o'</code></strong> is the character at position 1. For any <code>[object ...]</code> input it is always <code>o</code>, which is why the old message was always <code>position 1</code>.</li>
+                <li><strong>The quoted part</strong> is the start of the input. V8 quotes the whole input if it is 20 characters or fewer. From 21 characters it quotes only the text around the error, up to 10 characters either side, and marks the cut with <code>...</code>, so <code>"[object MessageEvent]"</code> (21 characters) appears as <code>"[object Mes"...</code>.</li>
+                <li><strong>No token at all</strong> (<code>"[object Object]" is not valid JSON</code>) is a deliberate special case. V8's <code>IsSpecialString()</code> checks for four exact inputs, <code>"[object Object]"</code>, <code>"undefined"</code>, <code>"Infinity"</code> and <code>"NaN"</code>, and prints only the input for them. The source comment says these are the cases of <code>undefined</code>, <code>NaN</code>, <code>Infinity</code> and <code>{}</code> being passed to the parse method.</li>
+            </ul>
+            <p>The version split comes from the V8 templates in the source Node.js ships. Node.js 18.20.4 (V8 10.2) has <a href="https://github.com/nodejs/node/blob/v18.20.4/deps/v8/src/common/message-template.h" target="_blank" rel="noopener"><code>"Unexpected token % in JSON at position %"</code></a>. Node.js 20.0.0 (V8 11.3) replaces it with the quoting templates and the special case. The Node.js 18 line above is built from that template; this page's captures were made on Node.js 22.23.5 and Chromium 158 only. Firefox words JSON errors differently (MDN lists its <code>JSON.parse: ...</code> messages), and neither Firefox nor Safari was tested here.</p>
+
+            <h2 id="decode">Decode the [object X]</h2>
+            <p>This script passes each kind of value to <code>JSON.parse</code> and prints what it became and what the parser said. It printed the same seven lines in Node.js 22.23.5 and in Chromium 158:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre>const inputs = [
+  { name: 'Alice' },
+  [{ name: 'Alice' }],
+  '[object Object]',
+  Promise.resolve('{}'),
+  new Response('{}'),
+  new MessageEvent('message', { data: '{}' }),
+  new Map(),
+];
+for (const input of inputs) {
+  try { JSON.parse(input); }
+  catch (e) { console.log(`${String(input).padEnd(22)} ${e.name}: ${e.message}`); }
+}
+// [object Object]        SyntaxError: "[object Object]" is not valid JSON
+// [object Object]        SyntaxError: "[object Object]" is not valid JSON
+// [object Object]        SyntaxError: "[object Object]" is not valid JSON
+// [object Promise]       SyntaxError: Unexpected token 'o', "[object Promise]" is not valid JSON
+// [object Response]      SyntaxError: Unexpected token 'o', "[object Response]" is not valid JSON
+// [object MessageEvent]  SyntaxError: Unexpected token 'o', "[object Mes"... is not valid JSON
+// [object Map]           SyntaxError: Unexpected token 'o', "[object Map]" is not valid JSON</pre>
+            </div>
+            <p>Note the first three lines: a plain object, an array of objects and the <em>string</em> <code>'[object Object]'</code> give identical messages. The message alone cannot tell you whether you passed an object or a string that was already ruined earlier (the <a href="#localstorage">localStorage case</a>).</p>
+            <div style="overflow-x:auto;">
+            <table>
+                <thead>
+                    <tr><th>The message shows</th><th>What you passed</th><th>Fix</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td><code>"[object Object]"</code></td><td>Data that is already parsed: <code>await res.json()</code>, axios <code>res.data</code>, jQuery's <code>data</code>, Express <code>req.body</code>. Or an array of objects. Or a string saved without <code>JSON.stringify</code></td><td><a href="#already-parsed">Fix 1</a>, <a href="#express">Fix 3</a>, <a href="#localstorage">Fix 5</a></td></tr>
+                    <tr><td><code>"[object Promise]"</code></td><td>A Promise: <code>res.text()</code> or an async function called without <code>await</code></td><td><a href="#await">Fix 2</a></td></tr>
+                    <tr><td><code>"[object Response]"</code></td><td>The fetch <code>Response</code> itself, not its body</td><td><a href="#await">Fix 2</a></td></tr>
+                    <tr><td><code>"[object Mes"...</code></td><td>A <code>MessageEvent</code> from a WebSocket, worker or <code>postMessage</code> handler</td><td><a href="#events">Fix 6</a></td></tr>
+                    <tr><td><code>"[object Map]"</code></td><td>A <code>Map</code>. It was never JSON text; use it directly</td><td>&mdash;</td></tr>
+                </tbody>
+            </table>
+            </div>
+            <p>If the quoted text starts with anything other than <code>[object</code>, such as <code>"&lt;!DOCTYPE "</code> or <code>"undefined"</code>, you have a different problem: the <a href="json-unexpected-token.html#decode">first-character decode table</a> on the Unexpected token page covers those.</p>
+
+            <h2 id="already-parsed">Fix 1: the library already parsed it</h2>
+            <p>Most HTTP helpers parse JSON for you. Parsing their result again is the most common cause. These ran against a local Express 4.22 server on Node.js 22.23.5:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre>const res = await fetch('http://localhost:3000/api/user');
+const data = await res.json();
+console.log(typeof data, data);
+// JSON.parse(data);          // ❌ data is already an object
+console.log(data.name);
+// object { name: 'Alice' }
+// Alice</pre>
+            </div>
+            <p>axios is easier to get wrong, because it parses even when the server does not label the response as JSON. axios 1.22.0 turned a <code>text/plain</code> body into an object, because its <code>transitional.forcedJSONParsing</code> option is on by default. Only with that option off and <code>responseType: 'text'</code> did <code>res.data</code> stay a string. (<code>/api/text-json</code> on port 3001 is a test route that sends <code>{"name":"Alice"}</code> as <code>text/plain</code>.)</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre>import axios from 'axios';
+
+const res = await axios.get('http://localhost:3000/api/user');
+console.log(typeof res.data, res.data);
+// JSON.parse(res.data);      // ❌ axios already parsed it
+
+const txt = await axios.get('http://localhost:3001/api/text-json');
+console.log(txt.headers['content-type'], '-&gt;', typeof txt.data);
+
+const raw = await axios.get('http://localhost:3001/api/text-json', { responseType: 'text', transitional: { forcedJSONParsing: false } });
+console.log('forcedJSONParsing: false -&gt;', typeof raw.data);
+// object { name: 'Alice' }
+// text/plain; charset=utf-8 -&gt; object
+// forcedJSONParsing: false -&gt; string</pre>
+            </div>
+            <p>jQuery does the same when the response is JSON. With jQuery 4.1.0 in Chromium 158, <code>$.getJSON</code> and a plain <code>$.ajax</code> call to an <code>application/json</code> endpoint both handed over an object:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre>$.getJSON('/api/user', (data) =&gt; {
+  console.log(typeof data, data.name);
+  // JSON.parse(data);        // ❌ jQuery already parsed it
+});
+
+$.ajax({ url: '/api/user' }).done((data) =&gt; {
+  console.log('$.ajax:', typeof data);
+});
+// object Alice
+// $.ajax: object</pre>
+            </div>
+            <p>Don't fix it by calling <code>res.text()</code> after <code>res.json()</code> on the same fetch response: the body can be read once, and you get <a href="../errors/response-body-already-read.html">body stream already read</a>. If you wanted a copy of the data, use <code>structuredClone(data)</code>, not a parse. The mirror image of this bug, a string that comes out of <code>JSON.parse</code> as another string, is <a href="json-parse-returns-string-not-object.html">JSON.parse returns a string</a>.</p>
+
+            <h2 id="await">Fix 2: a missing await gives "[object Promise]"</h2>
+            <p><code>res.text()</code> returns a Promise. Without <code>await</code>, the parser gets the Promise. Passing the <code>Response</code> object itself gives <code>"[object Response]"</code> for the same reason:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre>const res = await fetch('http://localhost:3000/api/user');
+// const data = JSON.parse(res.text());   // ❌ res.text() returns a Promise
+const data = JSON.parse(await res.text()); // ✅ (or just: await res.json())
+console.log(data);
+// { name: 'Alice' }</pre>
+            </div>
+            <p>The uncaught version of the commented line is the Node.js output shown in the anatomy section above. The same thing happens with your own <code>async</code> functions: <code>JSON.parse(loadConfig())</code> parses a Promise if <code>loadConfig</code> is <code>async</code>.</p>
+
+            <h2 id="express">Fix 3: Express already parsed req.body</h2>
+            <p>After <code>app.use(express.json())</code>, <code>req.body</code> is an object. Parsing it in the route is the server-side version of Fix 1:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre>const express = require('express');
+const app = express();
+app.use(express.json());
+
+app.get('/api/user', (req, res) =&gt; res.json({ name: 'Alice' }));
+
+app.post('/api/users', (req, res) =&gt; {
+  console.log(typeof req.body, req.body);
+  // const user = JSON.parse(req.body);   // ❌ req.body is already an object
+  const user = req.body;                  // ✅
+  res.json({ saved: user.name });
+});
+
+app.listen(3000);</pre>
+            </div>
+            <p>With the <code>JSON.parse</code> line live, a correct client request got a <code>500</code>, and the stack trace started in the route. If the stack trace instead runs through <code>body-parser</code>, your route never ran: that is Fix 4.</p>
+
+            <h2 id="client-body">Fix 4: the client sent "[object Object]" to your server</h2>
+            <p>The top three search results for this error don't cover this case. <code>fetch</code> does not serialize objects: <code>body: { name: 'Alice' }</code> sends the 15 characters <code>[object Object]</code>. With a JSON <code>Content-Type</code> header, <code>express.json()</code> tries to parse that text and fails before your route runs. Express 4.22's default error handler answered <code>400</code> with an HTML page and logged this on the server:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre>SyntaxError: "[object Object]" is not valid JSON
+    at JSON.parse (&lt;anonymous&gt;)
+    at parse (/app/node_modules/body-parser/lib/types/json.js:96:19)
+    at /app/node_modules/body-parser/lib/read.js:146:18</pre>
+            </div>
+            <p>The error is on the server, but the bug is in the client. To make it obvious, handle <code>entity.parse.failed</code> and log the body that arrived. This handler is the one used for the outputs below:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre>const express = require('express');
+const app = express();
+app.use(express.json());
+
+app.post('/api/users', (req, res) =&gt; {
+  console.log(typeof req.body, req.body);
+  res.json({ saved: req.body.name });
+});
+
+app.use((err, req, res, next) =&gt; {
+  if (err.type === 'entity.parse.failed') {
+    console.log(`${err.status} ${err.message} | body was: ${JSON.stringify(err.body)}`);
+    return res.status(400).json({ error: 'Request body is not valid JSON' });
+  }
+  next(err);
+});
+
+app.listen(3000);
+// server log for the request below:
+// 400 "[object Object]" is not valid JSON | body was: "[object Object]"</pre>
+            </div>
+            <p>Three client requests against that server, from Node.js 22.23.5. Without the header the result is worse: no error at all, and the route gets an empty body, because <code>express.json()</code> skips a <code>text/plain</code> request and Express 4 leaves <code>req.body</code> as <code>{}</code>:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre>// ❌ object as body, with a JSON header -&gt; 400 {"error":"Request body is not valid JSON"}
+// ❌ object as body, no header          -&gt; 200 {}   (server logged: object {})
+
+// ✅ stringify the body and say it is JSON
+const r = await fetch('http://localhost:3000/api/users', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ name: 'Alice' }),
+});
+console.log(r.status, await r.json());
+// 200 { saved: 'Alice' }</pre>
+            </div>
+            <p>axios does serialize objects for you: <code>axios.post(url, { name: 'Alice' })</code> sent <code>application/json</code> and got <code>200 { saved: 'Alice' }</code> from the same server. So this mostly affects <code>fetch</code> and hand-built requests. The same <code>"[object Object]"</code> body appears when an object is concatenated into a template string, such as <code>`${payload}`</code>.</p>
+
+            <h2 id="localstorage">Fix 5: localStorage saved "[object Object]"</h2>
+            <p><code>localStorage</code> stores only strings, so <code>setItem</code> converts an object to <code>"[object Object]"</code> without complaint. The read later fails even though <code>getItem</code> returned a real string. In Chromium 158:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre>const user = { name: 'Alice' };
+// localStorage.setItem('user', user);   // ❌ stores the text "[object Object]"
+// JSON.parse(localStorage.getItem('user'))
+//   SyntaxError: "[object Object]" is not valid JSON</pre>
+            </div>
+            <p>The data was lost at write time, so no parse can recover it. Fix the write, and clean up values that users already have in their browsers:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre>function readJSON(key) {
+  const raw = localStorage.getItem(key);
+  if (raw === null) return null;             // key not set
+  if (raw.startsWith('[object ')) {          // written without JSON.stringify
+    localStorage.removeItem(key);
+    return null;
+  }
+  return JSON.parse(raw);
+}
+
+const user = { name: 'Alice' };
+localStorage.setItem('user', JSON.stringify(user));   // ✅ write a string
+console.log(readJSON('user').name);
+console.log(readJSON('missing'));
+// Alice
+// null</pre>
+            </div>
+            <p>With an old <code>"[object Object]"</code> value in storage, <code>readJSON('user')</code> returned <code>null</code> and removed the key. The same happens anywhere that only holds strings: in Chromium 158, <code>sessionStorage.setItem</code> stored <code>[object Object]</code> and <code>URLSearchParams.set</code> produced <code>user=%5Bobject+Object%5D</code>.</p>
+
+            <h2 id="events">Fix 6: parse event.data, not the event</h2>
+            <p>WebSocket, worker and <code>postMessage</code> handlers receive a <code>MessageEvent</code>. The JSON is in <code>event.data</code>. The built-in <code>WebSocket</code> client in Node.js 22.23.5, against a <code>ws</code> 8.23.2 server that sends one JSON message:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre>const ws = new WebSocket('ws://localhost:3002');
+ws.onmessage = (event) =&gt; {
+  // const msg = JSON.parse(event);    // ❌ event is a MessageEvent
+  const msg = JSON.parse(event.data);  // ✅ event.data is the string
+  console.log(typeof event.data, msg);
+  ws.close();
 };
-
-// ❌ formData is an object, not JSON
-JSON.parse(formData);
-
-// âœ… If you need a JSON string, stringify first
-const jsonString = JSON.stringify(formData);
-
-// âœ… Or just use formData directly &mdash; it's already an object
-sendToServer(formData);</code></pre>
+// string { type: 'hello', name: 'Alice' }
+// the ❌ line: SyntaxError: Unexpected token 'o', "[object Mes"... is not valid JSON</pre>
             </div>
 
-            <h3>3. Passing state from a React/Vue component</h3>
+            <h2>Catch it before it runs: TypeScript</h2>
+            <p><code>JSON.parse</code> is typed to take a <code>string</code>, so TypeScript catches some of these, but not the most common ones. TypeScript 5.9.3 (<code>tsc --noEmit --strict --target es2022 --module nodenext --lib es2022,dom</code>):</p>
             <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre><code>// ❌ state is already an object
-const [user, setUser] = useState({ name: "Alice" });
-const parsed = JSON.parse(user); // SyntaxError
+<pre>import axios from 'axios';
 
-// âœ… If you need to deep-clone an object using JSON round-trip:
-const clone = JSON.parse(JSON.stringify(user)); // âœ… stringify first, then parse</code></pre>
+type User = { name: string };
+
+const user = { name: 'Alice' };
+JSON.parse(user);                        // caught
+
+const res = await fetch('http://localhost:3000/api/user');
+JSON.parse(res.text());                  // caught: Promise&lt;string&gt;
+
+const data = await res.json();           // any
+JSON.parse(data);                        // NOT caught
+
+const r2 = await axios.get('http://localhost:3000/api/user');
+JSON.parse(r2.data);                     // NOT caught: AxiosResponse&lt;any&gt;
+
+const typed: User = await res.json();
+JSON.parse(typed);                       // caught once you give it a type
+// check.ts(6,12): error TS2345: Argument of type '{ name: string; }' is not assignable to parameter of type 'string'.
+// check.ts(9,12): error TS2345: Argument of type 'Promise&lt;string&gt;' is not assignable to parameter of type 'string'.
+// check.ts(18,12): error TS2345: Argument of type 'User' is not assignable to parameter of type 'string'.</pre>
             </div>
+            <p><code>res.json()</code> and axios's default <code>res.data</code> are <code>any</code>, and <code>any</code> is accepted where a <code>string</code> is expected. Giving the result a type (<code>const typed: User</code>, or <code>axios.get&lt;User&gt;()</code>) is what lets the compiler see the double parse. A <code>typeof value === 'string'</code> check before every parse does the opposite: it hides the bug instead of fixing the place that sent the wrong value. Keep that kind of guard for real boundaries, as described in <a href="json-parse-error-handling.html">JSON.parse error handling</a>.</p>
 
-            <h2>How to tell if something is already an object</h2>
+            <h2>The same mistake in Python</h2>
+            <p>Python does not convert the object to text first, so it fails earlier, with a <code>TypeError</code> that names the type. Python 3.13.18:</p>
             <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre><code>const value = await response.json();
+<pre>import json
+data = {'name': 'Alice'}
+json.loads(data)
+# TypeError: the JSON object must be str, bytes or bytearray, not dict</pre>
+            </div>
+            <p>The usual cause is <code>json.loads(response.json())</code> with the requests library. <a href="../errors/json-object-must-be-str-bytes.html">The JSON object must be str, bytes or bytearray</a> covers it, including the <code>not NoneType</code> and <code>not list</code> variants.</p>
 
-console.log(typeof value);           // "object" &mdash; already parsed, do not call JSON.parse
-console.log(typeof value === 'string'); // false
+            <h2>Debugging checklist</h2>
+            <ul style="list-style:none;padding-left:0;">
+                <li>&#10003; Read the word after <code>[object</code>: <code>Object</code>, <code>Promise</code>, <code>Response</code>, <code>Mes</code>...</li>
+                <li>&#10003; <code>Object</code>: is the value from <code>res.json()</code>, axios, jQuery or <code>req.body</code>? Use it directly</li>
+                <li>&#10003; <code>Promise</code>: add the missing <code>await</code></li>
+                <li>&#10003; Server error with <code>body-parser</code> in the stack: check the client's <code>fetch</code> body for a missing <code>JSON.stringify</code></li>
+                <li>&#10003; Server gets <code>{}</code> with no error: the client sent an object as the body without a JSON header</li>
+                <li>&#10003; <code>getItem</code> returns <code>"[object Object]"</code>: fix the <code>setItem</code> call and clear the bad value</li>
+                <li>&#10003; WebSocket or worker handler: parse <code>event.data</code></li>
+                <li>&#10003; TypeScript didn't catch it: give <code>res.json()</code> or <code>res.data</code> a real type</li>
+                <li>&#10003; Quoted text doesn't start with <code>[object</code>? See the <a href="json-unexpected-token.html#decode">first-character table</a></li>
+            </ul>
+            <p>If you are not sure what a value holds, log <code>typeof value</code> and, for strings, paste it into the <a href="../json-validator.html">JSON Validator</a> before parsing it in code.</p>
 
-// Only call JSON.parse when the value is a string
-if (typeof value === 'string') {
-    const parsed = JSON.parse(value);
-} else {
-    // value is already a JS object/array &mdash; use it directly
-}</code></pre>
+            <section class="faq-section">
+                <h2>Frequently Asked Questions</h2>
+
+                <details>
+                    <summary>What does 'Unexpected token o in JSON at position 1' mean?</summary>
+                    <p>JSON.parse was given something that is not a string, usually an object that is already parsed. JavaScript turns it into text first, and a plain object becomes "[object Object]". The [ at position 0 could start a JSON array, but the o at position 1 cannot be the start of any JSON value, so parsing fails there. Use the object directly instead of parsing it again.</p>
+                </details>
+                <details>
+                    <summary>Why does my error say "[object Object]" is not valid JSON instead?</summary>
+                    <p>It is the same error in a newer engine. Node.js 18 and earlier use the V8 template "Unexpected token % in JSON at position %". Node.js 20 and current Chrome quote the input instead, and V8 has a special case for four exact inputs, "[object Object]", "undefined", "Infinity" and "NaN", where it prints only the input and leaves out the token.</p>
+                </details>
+                <details>
+                    <summary>Why do I get "[object Promise]" is not valid JSON?</summary>
+                    <p>You passed a Promise to JSON.parse, usually by calling res.text() or an async function without await. Add the await, or replace JSON.parse(await res.text()) with await res.json(). TypeScript catches this case: it reports that Promise&lt;string&gt; is not assignable to a parameter of type string.</p>
+                </details>
+                <details>
+                    <summary>Why does my Express server throw "[object Object]" is not valid JSON on a POST?</summary>
+                    <p>If the stack trace runs through body-parser, the client sent the text [object Object] as the request body. That happens when fetch is given body: someObject instead of body: JSON.stringify(someObject) together with a Content-Type: application/json header. express.json() answers 400 and the error carries type entity.parse.failed and body "[object Object]". Fix the client. If the stack trace runs through your own route instead, you called JSON.parse(req.body) after express.json() had already parsed it.</p>
+                </details>
+                <details>
+                    <summary>Why does JSON.parse(localStorage.getItem(key)) fail when the value is a string?</summary>
+                    <p>Because the string it holds is literally "[object Object]". localStorage stores only strings, so setItem(key, someObject) saved the result of String(someObject) and the data was lost at write time. Write with JSON.stringify, and remove values that start with "[object " when you read them, because they cannot be recovered.</p>
+                </details>
+                <details>
+                    <summary>Should I check typeof before calling JSON.parse to avoid this error?</summary>
+                    <p>Only at a boundary where the value really can be either form, such as a third-party callback. Inside your own code, a guard hides the real bug: something is parsing the same data twice or not awaiting a Promise. Find where the value was created and decide there whether it is text or an object.</p>
+                </details>
+                <details>
+                    <summary>What is the Python equivalent of this error?</summary>
+                    <p>Python does not turn the object into text first, so it fails before parsing: json.loads on a dict raises TypeError: the JSON object must be str, bytes or bytearray, not dict. The cause is the same, usually json.loads(response.json()) with the requests library.</p>
+                </details>
+            </section>
+
+            <h2>References</h2>
+            <ul>
+                <li><a href="https://github.com/nodejs/node/blob/v20.0.0/deps/v8/src/json/json-parser.cc" target="_blank" rel="noopener">V8 JSON parser (deps/v8/src/json/json-parser.cc) at Node.js v20.0.0: IsSpecialString and the error templates it picks</a> (Node.js source)</li>
+                <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Storage/setItem" target="_blank" rel="noopener">Storage: setItem() method</a> (MDN Web Docs)</li>
+                <li><a href="https://expressjs.com/en/4x/api/express/" target="_blank" rel="noopener">express(): express.json()</a> (Express 4.x API reference)</li>
+            </ul>
+
+            <div class="tool-cta">
+                <h3>Check what you are about to parse</h3>
+                <p>Paste the string to confirm it is valid JSON and see its structure. Nothing you paste leaves your browser.</p>
+                <div style="display:flex;gap:0.5rem;flex-wrap:wrap;justify-content:center;">
+                    <a href="../json-validator.html" class="btn btn-primary">JSON Validator</a>
+                    <a href="../formatter.html" class="btn">JSON Formatter</a>
+                    <a href="../errors.html" class="btn">All Error References</a>
+                </div>
             </div>
 
-            <h2>When would you legitimately JSON.parse a string?</h2>
-            <p>The correct input to <code>JSON.parse()</code> is always a string that contains valid JSON:</p>
-            <div class="code-block">
-                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre><code>// âœ… Parsing JSON from localStorage (stored as string)
-const stored = localStorage.getItem('user');
-const user = JSON.parse(stored);
-
-// âœ… Parsing a JSON string received from a WebSocket
-socket.onmessage = (event) => {
-    const data = JSON.parse(event.data); // event.data is a string
-};
-
-// âœ… Parsing a hardcoded JSON string
-const data = JSON.parse('{"name":"Alice","age":30}');</code></pre>
-            </div>
-
-            <h2>Validate the JSON string before parsing</h2>
-            <p>If you are not sure whether a value is a valid JSON string, paste it into the <a href="../json-validator.html">JSON Validator</a> to check before running <code>JSON.parse()</code> in your code. You can also use the <a href="../formatter.html">JSON Formatter</a> to inspect the structure.</p>
-
+            <section class="related-tools">
+                <h2>Related Tools</h2>
+                <ul>
+                    <li><a href="../json-validator.html">JSON Validator</a></li>
+                    <li><a href="../formatter.html">JSON Formatter</a></li>
+                </ul>
+            </section>
+            <section class="related-articles">
+                <h2>Related Articles</h2>
+                <ul>
+                    <li><a href="json-unexpected-token.html">Unexpected token '&lt;', "&lt;!DOCTYPE "... is not valid JSON</a></li>
+                    <li><a href="json-parse-returns-string-not-object.html">JSON.parse returns a string instead of an object</a></li>
+                    <li><a href="json-parse-error-handling.html">JSON.parse error handling</a></li>
+                    <li><a href="json-unexpected-end-input.html">Unexpected end of JSON input</a></li>
+                    <li><a href="json-circular-reference.html">TypeError: Converting circular structure to JSON</a></li>
+                    <li><a href="../errors/json-object-must-be-str-bytes.html">the JSON object must be str, bytes or bytearray, not dict (Python)</a></li>
+                    <li><a href="../errors/response-body-already-read.html">TypeError: body stream already read</a></li>
+                </ul>
+            </section>
 
             <div class="author-bio">
                 <strong>About the author</strong>
                 <p>Pasindu Ishan is a Senior Software Engineer working on data streaming systems. Most JSON that fails to parse fails for one of a handful of reasons, and the parser’s own position marker usually points near it rather than at it — which is what these pages are about. He builds the free in-browser tools at <a href="../index.html">JSON Dev Tools</a>.</p>
             </div>
         </article>
-
-        <section class="faq-section">
-            <h2>Frequently Asked Questions</h2>
-            <details>
-                <summary>What does 'Unexpected token o in JSON at position 1' mean?</summary>
-                <p>It means you passed a JavaScript object to <code>JSON.parse()</code> instead of a JSON string. JavaScript calls <code>toString()</code> on the object, producing <code>"[object Object]"</code>. The JSON parser sees the opening <code>[</code>, then the <code>o</code> at position 1 which is not a valid JSON value, and throws.</p>
-            </details>
-            <details>
-                <summary>How do I fix this error?</summary>
-                <p>Check what you are passing to <code>JSON.parse()</code>. If it is already a JavaScript object (e.g., the return value of <code>response.json()</code>), you do not need to parse it again &mdash; just use it directly. Only call <code>JSON.parse()</code> on a string value.</p>
-            </details>
-            <details>
-                <summary>How do I deep-clone an object using JSON?</summary>
-                <p>Stringify first, then parse: <code>const clone = JSON.parse(JSON.stringify(original))</code>. This is the only legitimate reason to call both together on the same value.</p>
-            </details>
-            <details>
-                <summary>Why does JavaScript not throw an error when I pass an object to JSON.parse?</summary>
-                <p>JavaScript is dynamically typed and coerces arguments. When <code>JSON.parse</code> receives a non-string, it calls <code>String()</code> on the argument first, producing <code>"[object Object]"</code>. The type coercion succeeds &mdash; it's the subsequent JSON parsing of that string that throws.</p>
-            </details>
-        </section>
-
-        <div style="background:var(--light-bg); border:1px solid var(--border-color); border-radius:8px; padding:1rem 1.5rem; margin:1.5rem 0; text-align:center;">
-            <p style="margin:0 0 0.75rem;"><strong>Try it directly in your browser &mdash; free, no signup:</strong></p>
-            <a href="../json-validator.html" class="btn btn-primary" style="display:inline-block;">Open JSON Validator &rarr;</a>
-        </div>        <section class="related-tools">
-            <h2>Related Tools</h2>
-            <ul>
-                                <li><a href="../json-validator.html">JSON Validator</a></li>
-                <li><a href="../formatter.html">JSON Formatter</a></li>
-            </ul>
-        </section>
-        <section class="related-articles">
-            <h2>Related Articles</h2>
-            <ul>
-                <li><a href="json-parse-error-handling.html">JSON.parse Error Handling</a></li>
-                <li><a href="json-unexpected-token.html">Unexpected token &lt; error</a></li>
-            </ul>
-        </section>
     </main>
 
     <footer class="footer">
