@@ -1,16 +1,15 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <link rel="icon" type="image/svg+xml" href="../favicon.svg">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="How to validate JSON against a schema: schema structure, required fields, type checking, and using jsonschema in Python and ajv in Node.js.">
-    <meta name="keywords" content="validate json against schema, json schema validation, json schema tutorial, jsonschema python, ajv nodejs, json schema required fields">
+    <meta name="description" content="Validate JSON against a JSON Schema with Ajv in Node.js and jsonschema in Python: working scripts, their real output, and the format, draft and strict-mode settings.">
     <meta name="author" content="Pasindu Ishan">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="https://jsondevtools.org/blog/validate-json-schema.html">
-    <meta property="og:title" content="How to Validate JSON Against a Schema &ndash; A Practical Guide">
-    <meta property="og:description" content="What JSON Schema is, how to define one, and how to validate with jsonschema (Python) and ajv (Node.js). Practical examples for API developers.">
+    <meta property="og:title" content="How to Validate JSON Against a Schema in JavaScript (Ajv) and Python">
+    <meta property="og:description" content="Working Ajv and Python jsonschema scripts with their real output, plus the settings that change the answer: allErrors, formats, the draft class and strict mode.">
     <meta property="og:url" content="https://jsondevtools.org/blog/validate-json-schema.html">
     <meta property="og:type" content="article">
     <meta name="twitter:card" content="summary_large_image">
@@ -18,7 +17,7 @@
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     <meta name="twitter:image" content="https://jsondevtools.org/og-image.png">
-    <title>How to Validate JSON Against a Schema &ndash; A Practical Guide</title>
+    <title>How to Validate JSON Against a Schema in JavaScript (Ajv) and Python</title>
     <link rel="stylesheet" href="../css/styles.css">
     <link rel="stylesheet" href="../css/dark-mode.css">
     <link rel="stylesheet" href="../css/blog.css">
@@ -39,11 +38,12 @@
     {
       "@context": "https://schema.org",
       "@type": "Article",
-      "headline": "How to Validate JSON Against a Schema – A Practical Guide",
-      "description": "What JSON Schema is, how to define one, and how to validate with jsonschema in Python and ajv in Node.js.",
+      "image": "https://jsondevtools.org/og-image.png",
+      "headline": "How to Validate JSON Against a Schema in JavaScript (Ajv) and Python",
+      "description": "Validate JSON against a JSON Schema with Ajv in Node.js and jsonschema in Python: working scripts, their real output, and the format, draft and strict-mode settings.",
       "author": { "@type": "Person", "name": "Pasindu Ishan", "url": "https://jsondevtools.org/about.html" },
       "datePublished": "2026-05-04",
-      "dateModified": "2026-10-10",
+      "dateModified": "2026-12-15",
       "publisher": { "@type": "Organization", "name": "JSON Dev Tools", "url": "https://jsondevtools.org/" }
     }
     </script>
@@ -54,18 +54,28 @@
       "mainEntity": [
         {
           "@type": "Question",
+          "name": "How do I validate JSON against a schema in JavaScript?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Install Ajv and ajv-formats (npm install ajv ajv-formats). Create new Ajv2020({ allErrors: true }) from ajv/dist/2020.js for 2020-12 schemas, or new Ajv() for draft-07, call addFormats(ajv), compile the schema once with ajv.compile(schema), then call the returned function on each document. It returns true or false, and the errors are in validate.errors." }
+        },
+        {
+          "@type": "Question",
+          "name": "How do I validate JSON against a schema in Python?",
+          "acceptedAnswer": { "@type": "Answer", "text": "pip install jsonschema, then call jsonschema.validate(instance, schema). It raises ValidationError for the most relevant error. To get every error, build a validator such as Draft202012Validator(schema) and loop over iter_errors(instance). Pass format_checker=FormatChecker() if you want format checked." }
+        },
+        {
+          "@type": "Question",
           "name": "What is the difference between JSON syntax validation and JSON Schema validation?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Syntax validation checks whether the JSON is structurally correct — proper quotes, commas, brackets. Schema validation goes further: it checks whether the data matches an expected shape, such as required fields being present, string fields not containing numbers, and arrays having the right item types. You need syntax validation before schema validation can work." }
+          "acceptedAnswer": { "@type": "Answer", "text": "Syntax validation checks that the text is JSON at all: quotes, commas and brackets. Schema validation runs on the parsed data and checks its shape: required keys, types, allowed values and lengths. Text that fails to parse never reaches the schema validator, so fix syntax errors first." }
         },
         {
           "@type": "Question",
-          "name": "What JSON Schema version should I use?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Draft 2020-12 is the current standard. However, Draft 7 (schema URI: http://json-schema.org/draft-07/schema) is still the most widely supported across libraries and tools. Check what your validation library supports before choosing a draft version." }
+          "name": "Why does Ajv throw unknown format \"email\" ignored in schema?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Ajv 8 does not include the standard formats, and in its default strict mode an unknown format stops compilation. Install ajv-formats and call addFormats(ajv) before compiling. If you want formats treated as annotations instead, create Ajv with validateFormats: false." }
         },
         {
           "@type": "Question",
-          "name": "When should I use JSON Schema validation in production?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Validate at API boundaries — incoming request bodies, third-party webhook payloads, and data from external services. Schema validation at the entry point catches bad data before it propagates to your database or business logic. It is not worth the overhead to validate internal data that your own code produces." }
+          "name": "Where should I validate JSON against a schema in production?",
+          "acceptedAnswer": { "@type": "Answer", "text": "At the boundaries where outside data enters: incoming request bodies, webhook payloads, messages from queues and files from other teams. Validating there stops bad data before it reaches your database or business logic. Data your own code just produced rarely needs it." }
         }
       ]
     }
@@ -83,176 +93,328 @@
                 <a href="./">Blog</a> &rsaquo;
                 <span>How to Validate JSON Against a Schema</span>
             </nav>
-            <h1>How to Validate JSON Against a Schema &ndash; A Practical Guide</h1>
+            <h1>How to Validate JSON Against a Schema in JavaScript (Ajv) and Python</h1>
             <div class="article-meta-author">By <a href="../about.html">Pasindu Ishan</a> &middot; Senior Software Engineer, Data Streaming</div>
-            <div class="article-meta">Published May 2026 &middot; Updated October 2026 &middot; 6 min read</div>
+            <div class="article-meta">Published May 2026 &middot; Updated December 2026 &middot; 9 min read</div>
         </div>
     </header>
 
     <main>
         <article class="blog-article">
 
+            <div style="background:var(--light-bg);border:1px solid var(--border-color);border-left:4px solid var(--primary-color);border-radius:8px;padding:1rem 1.5rem;margin:0 0 1.5rem;">
+                <p style="margin:0 0 0.5rem;"><strong>Quick answer</strong></p>
+                <ul style="margin:0;padding-left:1.25rem;">
+                    <li><strong>Node.js:</strong> <code>npm install ajv ajv-formats</code>, then <code>new Ajv2020({ allErrors: true })</code>, <code>addFormats(ajv)</code>, <code>ajv.compile(schema)</code>. <a href="#ajv">Script and output</a>.</li>
+                    <li><strong>Python:</strong> <code>pip install jsonschema</code>, then <code>jsonschema.validate(data, schema)</code> for one error or <code>Draft202012Validator(schema).iter_errors(data)</code> for all. <a href="#python">Script and output</a>.</li>
+                    <li>Both skip or refuse <code>format</code> until you set it up: Ajv throws, Python silently ignores it. <a href="#formats">Format settings</a>.</li>
+                    <li>Use the Ajv class that matches your <code>$schema</code>, or compilation fails. <a href="#drafts">Draft classes</a>.</li>
+                </ul>
+            </div>
 
-            <p>Syntax validation tells you whether JSON is structurally correct. Schema validation tells you whether the JSON contains the right data &mdash; the right fields, the right types, and the right constraints. Both are necessary for robust APIs.</p>
+            <p class="article-lede">A JSON parser tells you whether text is JSON. A schema validator tells you whether that JSON has the shape you expect: the right keys, types and values. This page is the hands-on half: the code to run a schema in Node.js and Python, and the settings that change the result. For what each keyword means, see <a href="json-schema-guide.html">What Is JSON Schema?</a>. Every script below was run as shown, and the output under it is pasted from that run: Ajv 8.20.0 and ajv-formats 3.0.1 on Node.js 22.23.5, and jsonschema 4.26.0 on Python 3.13.18.</p>
 
-            <h2>What is JSON Schema?</h2>
-            <p>JSON Schema is a vocabulary for describing the shape of JSON data. A schema is itself a JSON document that specifies what properties an object must have, what types they must be, which fields are required, and what additional constraints apply (minimum, maximum, pattern matching, etc.).</p>
-            <p>The JSON Schema specification is maintained at <a href="https://json-schema.org" rel="noopener noreferrer">json-schema.org</a>. Validators are available for every major programming language.</p>
-
-            <h2>Basic schema structure</h2>
-            <p>Here's a simple schema for a user object:</p>
+            <h2>The schema used on this page</h2>
+            <p>Save it as <code>user-schema.json</code> next to the scripts:</p>
             <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
 <pre>{
-  "$schema": "http://json-schema.org/draft-07/schema",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
-  "required": ["id", "name", "email"],
   "properties": {
-    "id": {
-      "type": "integer",
-      "minimum": 1
-    },
-    "name": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 100
-    },
-    "email": {
-      "type": "string",
-      "format": "email"
-    },
-    "age": {
-      "type": "integer",
-      "minimum": 0,
-      "maximum": 150
-    },
-    "roles": {
-      "type": "array",
-      "items": { "type": "string" },
-      "minItems": 1
-    }
+    "id": { "type": "integer", "minimum": 1 },
+    "name": { "type": "string", "minLength": 1 },
+    "email": { "type": "string", "format": "email" },
+    "roles": { "type": "array", "items": { "type": "string" }, "minItems": 1 }
   },
+  "required": ["id", "name", "email"],
   "additionalProperties": false
 }</pre>
             </div>
+            <p>The test document <code>{"id": "1", "name": "", "email": "alice@", "admin": true}</code> breaks it four ways: <code>id</code> is a string, <code>name</code> is empty, <code>email</code> has no domain, and <code>admin</code> is not an allowed key.</p>
 
-            <p>Key elements:</p>
-            <ul>
-                <li><code>"$schema"</code> &mdash; declares which JSON Schema draft this schema uses</li>
-                <li><code>"type": "object"</code> &mdash; the top-level value must be a JSON object</li>
-                <li><code>"required"</code> &mdash; array of keys that must be present</li>
-                <li><code>"properties"</code> &mdash; defines the allowed keys and their types</li>
-                <li><code>"additionalProperties": false</code> &mdash; rejects keys not listed in properties (strict mode)</li>
-            </ul>
-
-            <h2>Validating with Python (jsonschema library)</h2>
+            <h2 id="ajv">Node.js: validate with Ajv</h2>
             <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre># pip install jsonschema
-
-import json
-import jsonschema
-
-schema = {
-    "type": "object",
-    "required": ["id", "name", "email"],
-    "properties": {
-        "id":    { "type": "integer" },
-        "name":  { "type": "string" },
-        "email": { "type": "string", "format": "email" }
-    }
-}
-
-# Valid data
-user = {"id": 1, "name": "Alice", "email": "alice@example.com"}
-jsonschema.validate(user, schema)  # No error = valid
-
-# Invalid data &mdash; id is a string, not integer
-bad_user = {"id": "one", "name": "Alice", "email": "alice@example.com"}
-try:
-    jsonschema.validate(bad_user, schema)
-except jsonschema.ValidationError as e:
-    print(e.message)
-    # 'one' is not of type 'integer'</pre>
+<pre>npm install ajv ajv-formats</pre>
             </div>
-
-            <h2>Validating with Node.js (ajv library)</h2>
+            <p><code>validate.mjs</code>:</p>
             <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre>// npm install ajv
+<pre>import { readFileSync } from "node:fs";
+import Ajv2020 from "ajv/dist/2020.js";
+import addFormats from "ajv-formats";
 
-const Ajv = require('ajv');
-const ajv = new Ajv();
-
-const schema = {
-    type: 'object',
-    required: ['id', 'name', 'email'],
-    properties: {
-        id:    { type: 'integer' },
-        name:  { type: 'string' },
-        email: { type: 'string', format: 'email' }
-    },
-    additionalProperties: false
-};
-
+const schema = JSON.parse(readFileSync("user-schema.json", "utf8"));
+const ajv = new Ajv2020({ allErrors: true });
+addFormats(ajv);
 const validate = ajv.compile(schema);
 
-const user = { id: 1, name: 'Alice', email: 'alice@example.com' };
-const valid = validate(user);
+const good = { id: 1, name: "Alice", email: "alice@example.com" };
+const bad = { id: "1", name: "", email: "alice@", admin: true };
 
-if (!valid) {
-    console.log(validate.errors);
-} else {
-    console.log('Valid!');
+console.log("good:", validate(good));
+console.log("bad:", validate(bad));
+for (const e of validate.errors) {
+  console.log(`  ${e.instancePath || "(root)"} ${e.message}`);
+}
+console.log(ajv.errorsText(validate.errors));</pre>
+            </div>
+            <p><code>node validate.mjs</code> prints:</p>
+            <div class="code-block">
+<pre>good: true
+bad: false
+  (root) must NOT have additional properties
+  /id must be integer
+  /name must NOT have fewer than 1 characters
+  /email must match format "email"
+data must NOT have additional properties, data/id must be integer, data/name must NOT have fewer than 1 characters, data/email must match format "email"</pre>
+            </div>
+            <p>Three things to know about this pattern:</p>
+            <ul>
+                <li><strong>Compile once, validate many times.</strong> <code>ajv.compile()</code> turns the schema into a JavaScript function. In a server, compile at startup and reuse the function for every request.</li>
+                <li><strong><code>validate.errors</code> is replaced on every call.</strong> Read or copy it before you validate the next document.</li>
+                <li><strong>The path is <code>instancePath</code></strong>, a JSON Pointer into your data such as <code>/email</code> (empty for the root). <code>ajv.errorsText()</code> joins the messages into one line for logs.</li>
+            </ul>
+
+            <h3>Without <code>allErrors</code>, Ajv stops at the first problem</h3>
+            <p>The default is to return as soon as one rule fails, which is faster but frustrating for form feedback. The same document with <code>new Ajv2020()</code> and no options (<code>first-error.mjs</code>):</p>
+            <div class="code-block">
+<pre>[
+  {
+    instancePath: '',
+    schemaPath: '#/additionalProperties',
+    keyword: 'additionalProperties',
+    params: { additionalProperty: 'admin' },
+    message: 'must NOT have additional properties'
+  }
+]</pre>
+            </div>
+            <p>That one error also shows where the useful detail lives. The message says <code>must NOT have additional properties</code> without naming the key; the key is in <code>params.additionalProperty</code>. Show <code>params</code> to users, not just <code>message</code>.</p>
+
+            <h2 id="drafts">Pick the Ajv class for your draft</h2>
+            <p>Ajv 8 has one class per draft family, and each only knows its own <code>$schema</code> URI. <code>import Ajv from "ajv"</code> is draft-07. For 2019-09 import <code>ajv/dist/2019.js</code>, and for 2020-12 import <code>ajv/dist/2020.js</code>. <code>drafts.mjs</code> compiles a draft-07 and a 2020-12 schema with both classes:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre>import Ajv from "ajv";              // draft-07
+import Ajv2020 from "ajv/dist/2020.js";
+
+const draft07 = { $schema: "http://json-schema.org/draft-07/schema#", type: "string" };
+const draft2020 = { $schema: "https://json-schema.org/draft/2020-12/schema", type: "string" };
+
+for (const [name, ajv] of [["Ajv", new Ajv()], ["Ajv2020", new Ajv2020()]]) {
+  for (const schema of [draft07, draft2020]) {
+    try {
+      ajv.compile(schema);
+      console.log(`${name} + ${schema.$schema}: ok`);
+    } catch (e) {
+      console.log(`${name} + ${schema.$schema}: ${e.message}`);
+    }
+  }
 }</pre>
             </div>
+            <div class="code-block">
+<pre>Ajv + http://json-schema.org/draft-07/schema#: ok
+Ajv + https://json-schema.org/draft/2020-12/schema: no schema with key or ref "https://json-schema.org/draft/2020-12/schema"
+Ajv2020 + http://json-schema.org/draft-07/schema#: no schema with key or ref "http://json-schema.org/draft-07/schema#"
+Ajv2020 + https://json-schema.org/draft/2020-12/schema: ok</pre>
+            </div>
+            <p>If you see <code>no schema with key or ref</code> followed by a json-schema.org URL, you have this mismatch. Change the import, or the <code>$schema</code> line. A schema with no <code>$schema</code> compiles under any class, using that class's draft rules.</p>
 
-            <p>Ajv is the most widely used JSON Schema validator in the JavaScript ecosystem. It compiles schemas for performance, which matters when validating thousands of requests per second in a production API.</p>
+            <h2>Ajv's strict mode catches schema mistakes</h2>
+            <p>By default Ajv 8 refuses to compile a schema with keywords it does not recognise. That is what makes it throw on <code>format</code> without ajv-formats, but it also catches typos that would otherwise switch a rule off without a word. <code>strict.mjs</code>:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre>import Ajv2020 from "ajv/dist/2020.js";
 
-            <h2>When schema validation matters most</h2>
-            <p>Schema validation is most valuable at <strong>API boundaries</strong>: incoming HTTP request bodies, webhook payloads from third-party services, and data imported from external files. Validating at the boundary catches bad data before it reaches your database or business logic, which is far easier to handle than discovering corrupted data after the fact.</p>
+const tries = {
+  "format without ajv-formats": { type: "string", format: "email" },
+  "OpenAPI-only keyword": { type: "string", example: "alice" },
+  "typo in a keyword": { type: "object", properties: { id: { type: "integer" } }, requried: ["id"] },
+  "typo in a type name": { type: "strng" },
+};
+for (const [label, schema] of Object.entries(tries)) {
+  try {
+    new Ajv2020().compile(schema);
+    console.log(`${label}: compiled`);
+  } catch (e) {
+    console.log(`${label}: ${e.message}`);
+  }
+}</pre>
+            </div>
+            <div class="code-block">
+<pre>format without ajv-formats: unknown format "email" ignored in schema at path "#"
+OpenAPI-only keyword: strict mode: unknown keyword: "example"
+typo in a keyword: strict mode: unknown keyword: "requried"
+typo in a type name: schema is invalid: data/type must be equal to one of the allowed values, data/type must be array, data/type must match a schema in anyOf</pre>
+            </div>
+            <p>The misspelled <code>requried</code> is the valuable catch. Without strict mode, that schema would accept documents with no <code>id</code> at all. If your schemas come from an OpenAPI 3.0 file and carry annotation keywords such as <code>example</code>, declare them instead of turning strict mode off:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre>import Ajv2020 from "ajv/dist/2020.js";
 
-            <p>It's generally not worth the performance overhead to schema-validate data that your own code has produced internally &mdash; trust your serialization layer instead.</p>
+const ajv = new Ajv2020();
+ajv.addKeyword("example"); // accept OpenAPI's annotation keyword
+const validate = ajv.compile({ type: "string", example: "alice" });
+console.log(validate("bob"), validate(42));</pre>
+            </div>
+            <p>That prints <code>true false</code>: the keyword is accepted, and <code>type</code> is still enforced. <code>new Ajv2020({ strict: false })</code> also works, but it switches off the typo check as well.</p>
 
-            <h2>Quick syntax validation first</h2>
-            <p>Before schema validation can work, the JSON must be syntactically valid. Use the <a href="../json-validator.html">JSON Validator</a> to confirm the JSON parses correctly, then apply schema validation to check the data shape. The validator reports the exact line and character position of any syntax error, which is faster than debugging from a stack trace.</p>
+            <h2 id="python">Python: validate with jsonschema</h2>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre>pip install jsonschema</pre>
+            </div>
+            <p><code>validate.py</code>, using the same schema file:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre>import json
+from jsonschema import Draft202012Validator, FormatChecker, ValidationError, validate
 
-                <div style="background:var(--light-bg); border:1px solid var(--border-color); border-radius:8px; padding:1rem 1.5rem; margin:1.5rem 0; text-align:center;">
-                    <p style="margin:0 0 0.75rem;"><strong>Try it directly in your browser &mdash; free, no signup:</strong></p>
-                    <a href="../json-schema-validator.html" class="btn btn-primary" style="display:inline-block;">Open JSON Schema Validator &rarr;</a>
+with open("user-schema.json") as f:
+    schema = json.load(f)
+
+bad = {"id": "1", "name": "", "email": "alice@", "admin": True}
+
+# 1. validate(): raises the single most relevant error
+try:
+    validate(bad, schema, format_checker=FormatChecker())
+except ValidationError as e:
+    print("validate():", e.json_path, "-", e.message)
+
+# 2. iter_errors(): every error
+validator = Draft202012Validator(schema, format_checker=FormatChecker())
+for e in sorted(validator.iter_errors(bad), key=lambda e: e.json_path):
+    print(f"  {e.json_path} [{e.validator}] {e.message}")</pre>
+            </div>
+            <p><code>python3 validate.py</code> prints:</p>
+            <div class="code-block">
+<pre>validate(): $ - Additional properties are not allowed ('admin' was unexpected)
+  $ [additionalProperties] Additional properties are not allowed ('admin' was unexpected)
+  $.id [type] '1' is not of type 'integer'
+  $.name [minLength] '' should be non-empty</pre>
+            </div>
+            <p>Python found three problems where Ajv found four. The email check differs, not the schema. jsonschema's built-in <code>email</code> check only looks for an <code>@</code>, so <code>"alice@"</code> passes, while ajv-formats requires a domain. If email format matters, check it in your own code rather than relying on either library's idea of valid.</p>
+            <ul>
+                <li><strong><code>validate()</code> raises one error</strong>: the one jsonschema judges most relevant, not necessarily the first. Use it for "accept or reject".</li>
+                <li><strong><code>iter_errors()</code> yields all of them.</strong> <code>e.json_path</code> gives a readable path (<code>$.id</code>), and <code>e.path</code> gives the same path as a deque for code.</li>
+                <li><strong>The draft comes from <code>$schema</code>.</strong> <code>validate()</code> picks the validator class from it: <code>Draft7Validator</code> for a draft-07 URI, and <code>Draft202012Validator</code> when <code>$schema</code> is missing.</li>
+            </ul>
+
+            <h3>Python does not catch keyword typos</h3>
+            <p>jsonschema checks the schema against its meta-schema before validating, but the meta-schema allows unknown keywords. <code>schema-typos.py</code> runs the same two typos that Ajv rejected:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre>from jsonschema import Draft202012Validator, SchemaError
+
+tries = {
+    "typo in a keyword": {"type": "object", "properties": {"id": {"type": "integer"}}, "requried": ["id"]},
+    "typo in a type name": {"type": "strng"},
+}
+for label, schema in tries.items():
+    try:
+        Draft202012Validator.check_schema(schema)
+        print(f"{label}: schema accepted;", "{} -&gt;", Draft202012Validator(schema).is_valid({}))
+    except SchemaError as e:
+        print(f"{label}: SchemaError: {e.message}")</pre>
+            </div>
+            <div class="code-block">
+<pre>typo in a keyword: schema accepted; {} -&gt; True
+typo in a type name: SchemaError: 'strng' is not valid under any of the given schemas</pre>
+            </div>
+            <p>A bad type name is caught. A misspelled keyword is not: <code>requried</code> is ignored and <code>{}</code> passes. If you write schemas by hand in Python projects, compiling them once with Ajv in CI catches this class of mistake.</p>
+
+            <h2 id="formats">Format checking in each library</h2>
+            <p><code>format</code> (<code>email</code>, <code>date-time</code>, <code>uri</code>, <code>uuid</code>) is the setting most likely to make two validators disagree:</p>
+            <table>
+                <thead><tr><th></th><th>Ajv 8.20.0</th><th>jsonschema 4.26.0</th></tr></thead>
+                <tbody>
+                    <tr><td>Default</td><td>Compile error: <code>unknown format "email" ignored in schema at path "#"</code></td><td>Not checked. Any string passes</td></tr>
+                    <tr><td>Turn it on</td><td><code>npm install ajv-formats</code>, <code>addFormats(ajv)</code></td><td><code>format_checker=FormatChecker()</code></td></tr>
+                    <tr><td>Treat as annotation only</td><td><code>new Ajv2020({ validateFormats: false })</code></td><td>Leave out <code>format_checker</code></td></tr>
+                    <tr><td><code>date-time</code>, <code>uri</code></td><td>Checked by ajv-formats</td><td>Only after <code>pip install "jsonschema[format]"</code>. Without it, <code>"2026-13-45T99:00:00Z"</code> and <code>"not a uri"</code> pass even with a <code>FormatChecker</code></td></tr>
+                    <tr><td><code>"a@b"</code> as <code>email</code></td><td>Invalid</td><td>Valid</td></tr>
+                </tbody>
+            </table>
+            <p>There is also a <a href="json-schema-guide.html#formats">side-by-side format table</a> in the JSON Schema guide.</p>
+
+            <h2>When the same schema gives different answers</h2>
+            <p>If your API (one library) and your tests (another) disagree, check these four first. Each was reproduced in both libraries for the <a href="json-schema-guide.html">JSON Schema guide</a>:</p>
+            <ul>
+                <li><strong>Formats</strong>, as in the table above.</li>
+                <li><strong>Keywords next to <code>$ref</code> in draft-07.</strong> Ajv applies them; Python's <code>Draft7Validator</code> ignores them, as draft-07 says. Details in the guide's <code>$ref</code> section.</li>
+                <li><strong><code>nullable: true</code> from OpenAPI 3.0.</strong> Ajv 8 supports it and accepts <code>null</code>; jsonschema ignores it and rejects <code>null</code> for <code>"type": "string"</code>. Use <code>"type": ["string", "null"]</code> (see <a href="json-schema-null-type.html">null in JSON Schema</a>).</li>
+                <li><strong>Different drafts.</strong> A schema without <code>$schema</code> is draft-07 to <code>new Ajv()</code> and 2020-12 to Python.</li>
+            </ul>
+
+            <h2>Where to validate</h2>
+            <p>Validate where outside data enters your system: request bodies, webhook payloads (the <a href="stripe-webhook-schema-validation.html">Stripe webhook example</a> walks through one), queue messages and files from other teams. Validating there stops bad data before it reaches your database or business logic, which is far easier to handle than finding corrupted rows later. Data your own code just built rarely needs a schema check.</p>
+            <p>Return the validator's path and keyword to API clients, not just "400 Bad Request". <code>/email must match format "email"</code> lets the caller fix the request without opening a ticket.</p>
+
+            <h2>Check syntax first</h2>
+            <p>Schema validation runs on parsed data, so text that is not JSON never reaches it. You get a parse error such as <a href="json-unexpected-token.html">Unexpected token in JSON</a> instead. Catch that separately (see <a href="json-parse-error-handling.html">handling JSON.parse errors</a>) and report it as a syntax problem, not a schema one. To check a single document quickly, the <a href="../json-validator.html">JSON Validator</a> shows the line and column of a syntax error. The <a href="../json-schema-validator.html">JSON Schema Validator</a> checks a document against a draft-07 schema in your browser (it runs Ajv 6, so use the scripts above for 2019-09 and 2020-12 schemas).</p>
+
             <section class="faq-section">
                 <h2>Frequently Asked Questions</h2>
-
+                <details>
+                    <summary>How do I validate JSON against a schema in JavaScript?</summary>
+                    <p>Install Ajv and ajv-formats (npm install ajv ajv-formats). Create new Ajv2020({ allErrors: true }) from ajv/dist/2020.js for 2020-12 schemas, or new Ajv() for draft-07, call addFormats(ajv), compile the schema once with ajv.compile(schema), then call the returned function on each document. It returns true or false, and the errors are in validate.errors.</p>
+                </details>
+                <details>
+                    <summary>How do I validate JSON against a schema in Python?</summary>
+                    <p>pip install jsonschema, then call jsonschema.validate(instance, schema). It raises ValidationError for the most relevant error. To get every error, build a validator such as Draft202012Validator(schema) and loop over iter_errors(instance). Pass format_checker=FormatChecker() if you want format checked.</p>
+                </details>
                 <details>
                     <summary>What is the difference between JSON syntax validation and JSON Schema validation?</summary>
-                    <p>Syntax validation checks whether the JSON is structurally correct — proper quotes, commas, brackets. Schema validation goes further: it checks whether the data matches an expected shape, such as required fields being present, string fields not containing numbers, and arrays having the right item types. You need syntax validation before schema validation can work.</p>
+                    <p>Syntax validation checks that the text is JSON at all: quotes, commas and brackets. Schema validation runs on the parsed data and checks its shape: required keys, types, allowed values and lengths. Text that fails to parse never reaches the schema validator, so fix syntax errors first.</p>
                 </details>
                 <details>
-                    <summary>What JSON Schema version should I use?</summary>
-                    <p>Draft 2020-12 is the current standard. However, Draft 7 (schema URI: http://json-schema.org/draft-07/schema) is still the most widely supported across libraries and tools. Check what your validation library supports before choosing a draft version.</p>
+                    <summary>Why does Ajv throw unknown format "email" ignored in schema?</summary>
+                    <p>Ajv 8 does not include the standard formats, and in its default strict mode an unknown format stops compilation. Install ajv-formats and call addFormats(ajv) before compiling. If you want formats treated as annotations instead, create Ajv with validateFormats: false.</p>
                 </details>
                 <details>
-                    <summary>When should I use JSON Schema validation in production?</summary>
-                    <p>Validate at API boundaries — incoming request bodies, third-party webhook payloads, and data from external services. Schema validation at the entry point catches bad data before it propagates to your database or business logic. It is not worth the overhead to validate internal data that your own code produces.</p>
+                    <summary>Where should I validate JSON against a schema in production?</summary>
+                    <p>At the boundaries where outside data enters: incoming request bodies, webhook payloads, messages from queues and files from other teams. Validating there stops bad data before it reaches your database or business logic. Data your own code just produced rarely needs it.</p>
                 </details>
             </section>
 
-                </div>                    <section class="related-tools">
-            <h2>Related Tools</h2>
+            <h2>References</h2>
             <ul>
-                                <li><a href="../json-validator.html">JSON Validator</a></li>
-                <li><a href="../formatter.html">JSON Formatter</a></li>
+                <li><a href="https://ajv.js.org/strict-mode" target="_blank" rel="noopener">Strict mode</a> (Ajv documentation)</li>
+                <li><a href="https://npmjs.com/package/ajv-formats" target="_blank" rel="noopener">ajv-formats: JSON Schema formats for Ajv</a> (npm)</li>
+                <li><a href="https://python-jsonschema.readthedocs.io/en/latest/_modules/jsonschema/_format/" target="_blank" rel="noopener">jsonschema._format source: FormatChecker and the format checks</a> (python-jsonschema documentation)</li>
+                <li><a href="https://json-schema.org/specification" target="_blank" rel="noopener">Specification</a> (json-schema.org)</li>
             </ul>
-        </section>
-        <section class="related-articles">
-            <h2>Related Articles</h2>
-            <ul>
-                <li><a href="json-validator-best-practices.html">JSON Validator Best Practices</a></li>
-                <li><a href="json-best-practices.html">JSON Naming Conventions and Best Practices for APIs</a></li>
-                <li><a href="common-json-errors.html">Common JSON Errors and How to Fix Them</a></li>
-            </ul>
-        </section>
 
+            <div class="tool-cta">
+                <h3>Check a document in your browser</h3>
+                <p>Paste a draft-07 schema and a JSON document to see every failing path. Nothing you paste leaves your browser.</p>
+                <div style="display:flex;gap:0.5rem;flex-wrap:wrap;justify-content:center;">
+                    <a href="../json-schema-validator.html" class="btn btn-primary">JSON Schema Validator</a>
+                    <a href="../json-validator.html" class="btn">JSON Validator</a>
+                </div>
+            </div>
+
+            <section class="related-tools">
+                <h2>Related Tools</h2>
+                <ul>
+                    <li><a href="../json-schema-validator.html">JSON Schema Validator</a></li>
+                    <li><a href="../json-schema-generator.html">JSON Schema Generator</a></li>
+                    <li><a href="../json-validator.html">JSON Validator</a></li>
+                    <li><a href="../formatter.html">JSON Formatter</a></li>
+                </ul>
+            </section>
+            <section class="related-articles">
+                <h2>Related Articles</h2>
+                <ul>
+                    <li><a href="json-schema-guide.html">What Is JSON Schema? A Complete Guide, Tested in Two Validators</a></li>
+                    <li><a href="json-schema-required-keyword.html">JSON Schema required Keyword &ndash; What It Does and What It Doesn't</a></li>
+                    <li><a href="json-schema-null-type.html">How to Allow null in JSON Schema</a></li>
+                    <li><a href="stripe-webhook-schema-validation.html">Validating Stripe Webhook Payloads With JSON Schema</a></li>
+                    <li><a href="json-validator-best-practices.html">JSON Validator Best Practices</a></li>
+                    <li><a href="json-best-practices.html">JSON Naming Conventions and Best Practices for APIs</a></li>
+                </ul>
+            </section>
 
             <div class="author-bio">
                 <strong>About the author</strong>
@@ -289,4 +451,3 @@ if (!valid) {
     </script>
 </body>
 </html>
-
