@@ -43,7 +43,7 @@
       "author": { "@type": "Person", "name": "Pasindu Ishan", "url": "https://jsondevtools.org/about.html" },
       "publisher": { "@type": "Organization", "name": "JSON Dev Tools", "url": "https://jsondevtools.org/" },
       "datePublished": "2026-05-09",
-      "dateModified": "2026-12-18",
+      "dateModified": "2026-12-21",
       "url": "https://jsondevtools.org/blog/json-to-typescript.html"
     }
     </script>
@@ -217,7 +217,7 @@ const next: Root = { id: 1043, middleName: "James" };</code></pre>
                 <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
 <pre><code>$ npx tsc --noEmit nulltype.ts
-nulltype.ts(6,32): error TS2322: Type 'string' is not assignable to type 'null'.</code></pre>
+nulltype.ts(7,32): error TS2322: Type 'string' is not assignable to type 'null'.</code></pre>
                 </div>
                 <p>That is <a href="../errors/ts2322-type-not-assignable.html">TS2322, "Type 'X' is not assignable to type 'Y'"</a>, the error a generated <code>null</code> type produces as soon as real data varies. The fix depends on what the API actually does, which the sample cannot tell you:</p>
                 <table>
@@ -245,8 +245,8 @@ const c: User = { id: 3, middleName: "J", nickname: null };  // error: null is n
                 <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
 <pre><code>$ npx tsc --noEmit nullopt.ts
-nullopt.ts(8,7): error TS2741: Property 'middleName' is missing in type '{ id: number; }' but required in type 'User'.
-nullopt.ts(9,43): error TS2322: Type 'null' is not assignable to type 'string | undefined'.</code></pre>
+nullopt.ts(9,7): error TS2741: Property 'middleName' is missing in type '{ id: number; }' but required in type 'User'.
+nullopt.ts(10,43): error TS2322: Type 'null' is not assignable to type 'string | undefined'.</code></pre>
                 </div>
                 <p>The first error is TS2741, the one-property form of <a href="../errors/ts2739-type-missing-properties.html">TS2739 "missing properties"</a>: a <code>string | null</code> key must be present. The second shows that <code>?</code> adds <code>undefined</code>, not <code>null</code>, so an optional field still rejects an explicit <code>null</code>. Some guides tell you to turn every <code>null</code> into <code>?</code>. That type then rejects the very response you generated it from.</p>
                 <p>Why the difference matters in JSON specifically: <code>JSON.stringify</code> drops keys whose value is <code>undefined</code>, so a server written in JavaScript often omits a key rather than sending <code>null</code>. <a href="json-null-vs-undefined.html">JSON null vs undefined</a> shows exactly which values get dropped.</p>
@@ -269,7 +269,7 @@ const u: User = { id: 1, nickname: undefined };</code></pre>
 # (no output: exit code 0)
 
 $ npx tsc --noEmit --exactOptionalPropertyTypes exact.ts
-exact.ts(6,7): error TS2375: Type '{ id: number; nickname: undefined; }' is not assignable to type 'User' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+exact.ts(7,7): error TS2375: Type '{ id: number; nickname: undefined; }' is not assignable to type 'User' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
   Types of property 'nickname' are incompatible.
     Type 'undefined' is not assignable to type 'string'.</code></pre>
                 </div>
@@ -278,7 +278,7 @@ exact.ts(6,7): error TS2375: Type '{ id: number; nickname: undefined; }' is not 
 
             <section>
                 <h2 id="arrays-of-objects">Arrays of objects whose items have different keys</h2>
-                <p>Real list endpoints rarely send identical items. Optional fields only show up on some of them:</p>
+                <p>Real list endpoints rarely send identical items. Optional fields only show up on some of them, as in <code>users.json</code>:</p>
                 <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
 <pre><code>{
@@ -336,11 +336,12 @@ export interface User {
                 <h3>Mixed-type and empty arrays</h3>
                 <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre><code>// mixed.json
-{ "values": [1, "two", null, true], "empty": [] }
-
-// converter output
-interface Root {
+<pre><code>{ "values": [1, "two", null, true], "empty": [] }</code></pre>
+                </div>
+                <p>Converter output:</p>
+                <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>interface Root {
   values: (number | string | null | boolean)[];
   empty: unknown[];
 }</code></pre>
@@ -350,7 +351,7 @@ interface Root {
 
             <section>
                 <h2>Nested objects that share a key name</h2>
-                <p>Generators name a nested interface after its key. Two different objects under the same key name then compete for one name:</p>
+                <p>Generators name a nested interface after its key. Two different objects under the same key name then compete for one name, as in <code>order.json</code>:</p>
                 <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
 <pre><code>{
@@ -409,7 +410,7 @@ const order: Root = {
                 <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
 <pre><code>$ npx tsc --noEmit collide.ts
-collide.ts(20,25): error TS2353: Object literal may only specify known properties, and 'line1' does not exist in type 'Address'.</code></pre>
+collide.ts(21,25): error TS2353: Object literal may only specify known properties, and 'line1' does not exist in type 'Address'.</code></pre>
                 </div>
                 <p>quicktype avoids the clash by prefixing the parent name:</p>
                 <div class="code-block">
@@ -451,7 +452,7 @@ export interface ShippingAddress {
   { "id": 2, "title": "Emma" }
 ]</code></pre>
                 </div>
-                <p>Neither generator gives you a type for the array itself. The converter on this site names the item <code>RootItem</code>:</p>
+                <p>Neither generator gives you a type for the array itself. (Without <code>--just-types</code>, quicktype also emits a <code>Convert.toRoot(json: string): Root[]</code> helper, but no named array type.) The converter on this site names the item <code>RootItem</code>:</p>
                 <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
 <pre><code>interface RootItem {
@@ -473,14 +474,15 @@ export interface Root {
 
             <section>
                 <h2>Keys that are not valid identifiers</h2>
-                <p>JSON keys can be any string. TypeScript property names without quotes cannot contain hyphens or spaces, or start with a digit:</p>
+                <p>JSON keys can be any string. TypeScript property names without quotes cannot contain hyphens or spaces, or start with a digit. Take <code>profile.json</code>:</p>
                 <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre><code>// profile.json
-{ "first-name": "Alice", "2fa": true, "user id": 7 }
-
-// converter output (does not compile)
-interface Root {
+<pre><code>{ "first-name": "Alice", "2fa": true, "user id": 7 }</code></pre>
+                </div>
+                <p>Converter output, which does not compile:</p>
+                <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>interface Root {
   first-name: string;
   2fa: boolean;
   user id: number;
@@ -514,11 +516,12 @@ export interface Root {
                 <p>A generator types every JSON number as <code>number</code>, including 64-bit IDs:</p>
                 <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre><code>// bigint.json
-{ "tweetId": 1866532145000123456 }
-
-// converter output
-interface Root {
+<pre><code>{ "tweetId": 1866532145000123456 }</code></pre>
+                </div>
+                <p>Converter output:</p>
+                <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>interface Root {
   tweetId: number;
 }</code></pre>
                 </div>
@@ -557,10 +560,10 @@ type Account = { name: string };</code></pre>
                 <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
 <pre><code>$ npx tsc --noEmit merge.ts
-merge.ts(5,6): error TS2300: Duplicate identifier 'Account'.
-merge.ts(6,6): error TS2300: Duplicate identifier 'Account'.</code></pre>
+merge.ts(6,6): error TS2300: Duplicate identifier 'Account'.
+merge.ts(7,6): error TS2300: Duplicate identifier 'Account'.</code></pre>
                 </div>
-                <p>The merged <code>User</code> has both fields and line 3 compiles. That openness has a catch with generated code. If you paste generated interfaces into a file (or the global scope) that already declares an interface with the same name, such as <code>User</code> or <code>Root</code>, TypeScript merges them instead of reporting a clash, and you get an error only if the two declare the same property with different types. Use <code>type</code> for unions (<code>type Id = string | number</code>) and for the array alias at the root.</p>
+                <p>The merged <code>User</code> has both fields and line 4 compiles. That openness has a catch with generated code. If you paste generated interfaces into a file (or the global scope) that already declares an interface with the same name, such as <code>User</code> or <code>Root</code>, TypeScript merges them instead of reporting a clash. The merge is silent unless the declarations conflict: one exported and the other not (<code>TS2395: Individual declarations in merged declaration 'User' must be all exported or all local.</code>, easy to hit because quicktype prints <code>export interface</code> and the converter on this site prints plain <code>interface</code>), or the same property declared with a different type or a different <code>?</code> (<code>TS2717: Subsequent property declarations must have the same type.</code> and <code>TS2687: All declarations of 'name' must have identical modifiers.</code>). Use <code>type</code> for unions (<code>type Id = string | number</code>) and for the array alias at the root.</p>
             </section>
 
             <section>
@@ -637,7 +640,7 @@ const fixture = {
                 <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
 <pre><code>$ npx tsc --noEmit satisfies.ts
-satisfies.ts(9,3): error TS2353: Object literal may only specify known properties, and 'nmae' does not exist in type 'User'.</code></pre>
+satisfies.ts(10,3): error TS2353: Object literal may only specify known properties, and 'nmae' does not exist in type 'User'.</code></pre>
                 </div>
             </section>
 
@@ -654,7 +657,7 @@ satisfies.ts(9,3): error TS2353: Object literal may only specify known propertie
                     <li>&#10003; 64-bit IDs arrive as strings and are typed <code>string</code>.</li>
                     <li>&#10003; Data from <code>fetch</code> is validated once at the boundary, not just annotated.</li>
                 </ul>
-                <p>If you have an OpenAPI or JSON Schema document for the API, generate types from that instead of from a sample. A schema states which fields are optional and nullable, so most of this checklist disappears. <a href="json-schema-guide.html">The JSON Schema guide</a> explains <code>required</code> and nullable types.</p>
+                <p>If you have an OpenAPI or JSON Schema document for the API, generate types from that instead of from a sample, with <code>json-schema-to-typescript</code> or <code>openapi-typescript</code>. A schema states which fields are optional and nullable, so most of this checklist disappears. <a href="json-schema-guide.html">The JSON Schema guide</a> explains <code>required</code> and nullable types.</p>
             </section>
 
             <section class="faq-section">
@@ -691,7 +694,7 @@ satisfies.ts(9,3): error TS2353: Object literal may only specify known propertie
 
             <h2>References</h2>
             <ul>
-                <li><a href="https://typescriptlang.org/tsconfig/exactOptionalPropertyTypes.html" target="_blank" rel="noopener">TSConfig Option: exactOptionalPropertyTypes</a> (TypeScript TSConfig Reference)</li>
+                <li><a href="https://www.typescriptlang.org/tsconfig/exactOptionalPropertyTypes.html" target="_blank" rel="noopener">TSConfig Option: exactOptionalPropertyTypes</a> (TypeScript TSConfig Reference)</li>
                 <li><a href="https://www.typescriptlang.org/play/typescript/language-extensions/types-vs-interfaces.ts.html" target="_blank" rel="noopener">Playground Example: Types vs Interfaces</a> (TypeScript)</li>
                 <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Response/json" target="_blank" rel="noopener">Response: json() method</a> (MDN Web Docs)</li>
                 <li><a href="https://devblogs.microsoft.com/typescript/announcing-typescript-4-9/" target="_blank" rel="noopener">Announcing TypeScript 4.9: the satisfies operator</a> (TypeScript team blog)</li>
