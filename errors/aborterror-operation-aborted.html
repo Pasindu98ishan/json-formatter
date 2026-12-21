@@ -4,13 +4,13 @@
     <meta charset="UTF-8">
     <link rel="icon" type="image/svg+xml" href="../favicon.svg">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Fetch AbortError: Chrome says signal is aborted without reason, Node says This operation was aborted. Usually a deliberate cancel or React cleanup, not a bug.">
-    <meta name="keywords" content="AbortError: The operation was aborted, signal is aborted without reason, AbortController fetch, fetch timeout abort, react useEffect abort fetch, AbortSignal.timeout">
+    <meta name="description" content="AbortError: Chrome says signal is aborted without reason, Node fetch says This operation was aborted. Why AbortSignal.timeout throws TimeoutError instead.">
+    <meta name="keywords" content="AbortError: The operation was aborted, This operation was aborted, signal is aborted without reason, TimeoutError signal timed out, The operation was aborted due to timeout, AbortSignal.timeout, AbortController fetch, react useEffect abort fetch">
     <meta name="author" content="Pasindu Ishan">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="https://jsondevtools.org/errors/aborterror-operation-aborted.html">
     <meta property="og:title" content="AbortError: The operation was aborted / signal is aborted without reason">
-    <meta property="og:description" content="Fetch AbortError: Chrome says signal is aborted without reason, Node says This operation was aborted. Usually a deliberate cancel or React cleanup, not a bug.">
+    <meta property="og:description" content="AbortError: Chrome says signal is aborted without reason, Node fetch says This operation was aborted. Why AbortSignal.timeout throws TimeoutError instead.">
     <meta property="og:url" content="https://jsondevtools.org/errors/aborterror-operation-aborted.html">
     <meta property="og:type" content="article">
     <meta name="twitter:card" content="summary_large_image">
@@ -43,10 +43,10 @@
   "@context": "https://schema.org",
   "@type": "Article",
   "headline": "AbortError: The operation was aborted — Cause and Fix",
-  "description": "AbortError is thrown when an AbortController aborts a fetch — a manual cancel, an AbortSignal.timeout, or React cleanup. This reference explains how to tell an intentional abort from a real bug and handle each.",
+  "description": "AbortError is how an AbortController reports a cancelled fetch or Node.js operation: a manual abort(), a framework cleanup such as React StrictMode, or a reused signal. This reference shows the exact message each runtime prints, why AbortSignal.timeout() rejects with TimeoutError instead, and how to tell an intentional cancel from a bug.",
   "author": { "@type": "Person", "name": "Pasindu Ishan", "url": "https://jsondevtools.org/about.html" },
   "datePublished": "2026-06-25",
-  "dateModified": "2026-08-16",
+  "dateModified": "2026-12-22",
   "image": "https://jsondevtools.org/og-image.png",
   "publisher": { "@type": "Organization", "name": "JSON Dev Tools", "url": "https://jsondevtools.org/" }
 }
@@ -61,7 +61,7 @@
       "name": "What does 'AbortError: The operation was aborted' mean?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "It means a fetch (or other abortable operation) was cancelled because an AbortController called abort(), or its AbortSignal fired. The request did not fail on the network — it was deliberately stopped, either by your own code, a timeout, or a framework cleanup."
+        "text": "An AbortSignal fired while an operation was still running, so the operation stopped and rejected. Nothing failed on the network. Those exact words, with no full stop, come from Node.js's own APIs (fs, timers/promises, events, stream, child_process), which throw an AbortError with code ABORT_ERR. Firefox and Bun use the same words with a full stop for fetch. Chromium 159 says 'signal is aborted without reason' and Node.js 22.24.0 fetch says 'This operation was aborted'."
       }
     },
     {
@@ -69,7 +69,7 @@
       "name": "Is AbortError a real error or expected?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Most of the time it is expected. If you aborted on purpose — a timeout, a user navigating away, a newer request superseding an old one — AbortError is the normal signal that the cancel worked, and you should catch and ignore it. It is only a bug when nothing in your code intended to abort."
+        "text": "Most of the time it is expected. If you aborted on purpose (a user navigating away, a newer request replacing an old one, a React effect cleanup), AbortError is the signal that the cancel worked, and you should catch it and do nothing. It is only a bug when nothing in your code meant to abort."
       }
     },
     {
@@ -77,7 +77,7 @@
       "name": "How do I ignore an intentional AbortError?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Check the error name in your catch block: if (err.name === 'AbortError') return; — swallow it and do nothing. Only report or retry for other errors. This stops a deliberate cancel from showing up as an error in the console or UI."
+        "text": "In the catch block, check the signal you passed rather than the error: if (signal.aborted) return; That works whatever reason was passed to abort(), including a string, in every runtime. Checking err.name === 'AbortError' misses timeouts (they are TimeoutError) and custom reasons (the rejection is the reason itself)."
       }
     },
     {
@@ -85,15 +85,15 @@
       "name": "Why do I get AbortError in React useEffect?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "React 18 StrictMode mounts, unmounts, and remounts components in development, running each effect's cleanup. If your effect aborts the fetch on cleanup (the recommended pattern), the first run's request is aborted and throws AbortError. This is correct behaviour — catch and ignore AbortError so the false alarm disappears."
+        "text": "In development, React StrictMode (React 18 and later) runs one extra setup and cleanup cycle for every Effect. If your effect aborts its fetch in the cleanup, which is the recommended pattern, the first request is cancelled and rejects with AbortError. That is correct behaviour: return early when controller.signal.aborted is true and the false alarm goes away."
       }
     },
     {
       "@type": "Question",
-      "name": "How do I add a fetch timeout with AbortController?",
+      "name": "Does AbortSignal.timeout() throw AbortError?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Use AbortSignal.timeout(ms) as the fetch signal, or create an AbortController and call abort() from a setTimeout. When the time elapses the fetch rejects with AbortError (or a TimeoutError for AbortSignal.timeout in newer runtimes), which you handle as a timeout case."
+        "text": "Not for fetch. In Chromium 159, Node.js 22.24.0 and Bun 1.4.5, a fetch with AbortSignal.timeout() rejects with a DOMException named TimeoutError ('signal timed out', 'The operation was aborted due to timeout' and 'The operation timed out.' respectively), so an err.name === 'AbortError' check does not catch it. Node.js's own APIs are the exception: they still throw AbortError and put the TimeoutError in err.cause."
       }
     },
     {
@@ -101,7 +101,15 @@
       "name": "What is 'signal is aborted without reason'?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "It is the same family of error — the AbortSignal was aborted but no reason argument was passed to abort(). Pass a reason, e.g. controller.abort(new DOMException('timeout', 'TimeoutError')) or controller.abort('user cancelled'), so the rejection carries a meaningful cause you can branch on."
+        "text": "It is Chromium's message for the default abort reason: you called controller.abort() with no argument. The string first appears in Chromium's source at version 98. Chrome and Edge show it; Node.js says 'This operation was aborted' for the same call. It is still an ordinary AbortError, so the same handling applies."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why does my catch block get a string instead of an error?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Because you passed a reason to abort(). fetch rejects with signal.reason itself, so controller.abort('user navigated away') makes the promise reject with that string, and err.name is undefined. Pass an Error or DOMException as the reason if you want a name to branch on, or check signal.aborted and signal.reason instead."
       }
     }
   ]
@@ -122,7 +130,7 @@
             </nav>
             <h1>AbortError: The operation was aborted</h1>
             <div class="article-meta-author">By <a href="../about.html">Pasindu Ishan</a> &middot; Senior Software Engineer, Data Streaming</div>
-            <div class="article-meta">Published June 2026 &middot; Updated August 2026 &middot; Error reference</div>
+            <div class="article-meta">Published June 2026 &middot; Updated December 2026 &middot; Error reference &middot; Verified on Chromium 159, Node.js 22.24.0 and Bun 1.4.5</div>
         </div>
     </header>
 
@@ -131,50 +139,130 @@
 
             <div style="background:var(--light-bg);border:1px solid var(--border-color);border-left:4px solid var(--primary-color);border-radius:8px;padding:1rem 1.5rem;margin:0 0 1.5rem;">
                 <p style="margin:0;font-weight:600;">Quick answer</p>
-                <p style="margin:0.5rem 0 0;"><code>AbortError</code> means an <code>AbortController</code> cancelled the operation &mdash; a manual cancel, a timeout, or a framework cleanup. It is usually <strong>intentional</strong>, not a network failure. If you aborted on purpose, <strong>catch and ignore it</strong> with <code>if (err.name === 'AbortError') return;</code>. Only investigate when nothing in your code meant to abort.</p>
+                <ul style="margin:0.5rem 0 0;">
+                    <li><code>AbortError</code> means an <code>AbortController</code> cancelled the operation: your own <code>abort()</code>, a framework cleanup (React StrictMode), or a signal that was already aborted. It is not a network failure.</li>
+                    <li>If you meant to cancel, return early with <code>if (signal.aborted) return;</code> in the <code>catch</code>.</li>
+                    <li>A timeout is different: <code>fetch</code> with <code>AbortSignal.timeout()</code> rejects with <strong><code>TimeoutError</code></strong>, so an <code>err.name === 'AbortError'</code> filter does not catch it.</li>
+                    <li>Only investigate when nothing in your code meant to abort (see <a href="#real-bug">When it really is a bug</a>).</li>
+                </ul>
             </div>
 
             <h2>The exact error string</h2>
+            <p>The same cancel prints different words in each runtime. This four-line ES module starts a fetch and aborts it before the server answers:</p>
             <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
 <pre><code>const controller = new AbortController();
-const promise = fetch('/api/data', { signal: controller.signal });
+const request = fetch('https://example.com/', { signal: controller.signal });
 controller.abort();
-
-await promise;
-// DOMException: The operation was aborted.        (Chrome)
-// AbortError: The operation was aborted.          (.name === 'AbortError')
-// DOMException: The user aborted a request.       (Firefox wording)
-// AbortError: signal is aborted without reason    (no reason passed)</code></pre>
+await request;</code></pre>
             </div>
 
-            <p>The key insight: this is almost always the <em>success signal of a cancel</em>, not a failure. The whole point of <code>AbortController</code> is to stop an in-flight request, and <code>AbortError</code> is how that stop is reported. The real question is never "how do I stop the error" but "did I mean to abort?"</p>
+            <p>Saved as <code>abort.mjs</code> and run with <code>node abort.mjs</code> on Node.js 22.24.0, nothing catches the rejection, so the process exits with:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>node:internal/deps/undici/undici:15503
+      Error.captureStackTrace(err);
+            ^
+
+DOMException [AbortError]: This operation was aborted
+    at node:internal/deps/undici/undici:15503:13
+    at async file:///app/abort.mjs:4:1
+
+Node.js v22.24.0</code></pre>
+            </div>
+
+            <p>The same code in Chromium 159 (Chrome, Edge) rejects with <code>AbortError: signal is aborted without reason</code>. The wording in the heading, <code>The operation was aborted</code>, is what Node.js's own APIs throw, and what Firefox and Bun use for fetch (with a full stop). The table below lists each one.</p>
+
+            <p><strong>What it means:</strong> an <code>AbortSignal</code> fired while the operation was still running, so the operation stopped and its promise rejected. Nothing failed on the network; your code, a framework cleanup or a timer told it to stop. A timeout set with <code>AbortSignal.timeout()</code> is reported to <code>fetch</code> as a <code>TimeoutError</code>, not an <code>AbortError</code>, in every runtime tested here.</p>
+
+            <h2 id="by-runtime">Which runtime prints which message</h2>
+            <p>Each row shows <code>err.name: err.message</code> for a fetch cancelled with <code>controller.abort()</code> (no argument) and for one cancelled by <code>AbortSignal.timeout()</code>. "Run" rows were executed for this page on 2026-12-22.</p>
+            <table>
+                <thead>
+                    <tr><th>Runtime</th><th><code>abort()</code>, no reason</th><th><code>AbortSignal.timeout()</code></th><th>How checked</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td>Chromium 159.0.8154.112 (Chrome, Edge)</td><td><code>AbortError: signal is aborted without reason</code></td><td><code>TimeoutError: signal timed out</code></td><td>Run</td></tr>
+                    <tr><td>Node.js 22.24.0, <code>fetch</code></td><td><code>AbortError: This operation was aborted</code></td><td><code>TimeoutError: The operation was aborted due to timeout</code></td><td>Run</td></tr>
+                    <tr><td>Node.js 22.24.0, own APIs (<code>fs</code>, <code>timers/promises</code>, <code>events</code>, <code>stream</code>, <code>child_process</code>)</td><td><code>AbortError: The operation was aborted</code> (<code>code: 'ABORT_ERR'</code>)</td><td><code>AbortError: The operation was aborted</code>, with the <code>TimeoutError</code> in <code>err.cause</code></td><td>Run</td></tr>
+                    <tr><td>Bun 1.4.5, <code>fetch</code></td><td><code>AbortError: The operation was aborted.</code></td><td><code>TimeoutError: The operation timed out.</code></td><td>Run</td></tr>
+                    <tr><td>Firefox</td><td><code>AbortError: The operation was aborted.</code></td><td><code>TimeoutError: The operation timed out.</code></td><td>Gecko source (<code>dom/base/domerr.msg</code>), not run</td></tr>
+                    <tr><td>Safari 18.2</td><td>not checked</td><td><code>TimeoutError: The operation timed out.</code></td><td>Output posted in WebKit bug 246069, not run</td></tr>
+                    <tr><td>Chromium 116 and earlier, fetch with an already-aborted signal</td><td><code>AbortError: The user aborted a request.</code></td><td>&mdash;</td><td>Chromium source: in <code>fetch_manager.cc</code> up to tag 116, gone at 117</td></tr>
+                </tbody>
+            </table>
+            <p>Two things follow from the table. The words you searched for tell you the runtime, not the cause: all seven rows are the same event. And the <code>name</code> splits into <code>AbortError</code> and <code>TimeoutError</code> depending on <em>who</em> fired the signal, which matters for the <code>catch</code> block you write.</p>
+
+            <h2 id="node-apis">Where "The operation was aborted" comes from in Node.js</h2>
+            <p>Node.js has its own <code>AbortError</code> class, separate from the web <code>DOMException</code>. Every Node.js API that takes a <code>signal</code> option throws it: <code>fs/promises</code>, <code>timers/promises</code>, <code>events.once</code>, <code>stream.pipeline</code>, <code>child_process.execFile</code>. It is a plain <code>Error</code> with <code>name: 'AbortError'</code>, <code>code: 'ABORT_ERR'</code> and the message <code>The operation was aborted</code>. Whatever reason you aborted with goes into <code>err.cause</code>, and that includes a timeout:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>import { readFile } from 'node:fs/promises';
+
+async function tryRead(signal) {
+  try {
+    await readFile(process.execPath, { signal });
+    console.log('finished');
+  } catch (err) {
+    console.log(err.name, err.code, JSON.stringify(err.message), '| cause:', String(err.cause));
+  }
+}
+
+const controller = new AbortController();
+const manual = tryRead(controller.signal);
+controller.abort('user navigated away');
+await manual;
+
+await tryRead(AbortSignal.timeout(1));</code></pre>
+            </div>
+            <p>Output on Node.js 22.24.0:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>AbortError ABORT_ERR "The operation was aborted" | cause: user navigated away
+AbortError ABORT_ERR "The operation was aborted" | cause: TimeoutError: The operation was aborted due to timeout</code></pre>
+            </div>
+            <p>So in Node.js, the same <code>AbortSignal.timeout()</code> gives an <code>AbortError</code> from <code>readFile</code> and a <code>TimeoutError</code> from <code>fetch</code>. If you see <code>The operation was aborted</code> in a Node.js stack trace, the top frame names the API (<code>node:timers/promises</code>, <code>node:fs</code>, ...) that was cancelled, and <code>[cause]</code> shows why.</p>
 
             <h2>Did you abort on purpose? (the decision that matters)</h2>
             <p>Split every <code>AbortError</code> into one of two buckets:</p>
             <ul>
-                <li><strong>Intentional</strong> &mdash; a timeout fired, the user navigated away, a newer search request superseded an older one, or a React effect cleaned up. Here <code>AbortError</code> is expected; swallow it.</li>
-                <li><strong>Unexpected</strong> &mdash; nothing in your code meant to cancel. Here it points to a bug: a shared controller reused across requests, a signal aborted too early, or a timeout set unrealistically short.</li>
+                <li><strong>Intentional</strong>: the user navigated away, a newer search request replaced an older one, a React effect cleaned up, or you cancelled a batch. Here <code>AbortError</code> is expected; return early.</li>
+                <li><strong>Unexpected</strong>: nothing in your code meant to cancel. Here it points to a bug: a controller shared across requests, a signal that was already aborted before the call, or a framework that reused your signal.</li>
             </ul>
+            <p>If the request never reached the server at all and you did not abort anything, you are probably looking at a different error: <a href="failed-to-fetch.html">TypeError: Failed to fetch</a> is the one fetch raises for a real network, DNS or CORS failure.</p>
 
-            <h2>Fix 1: catch and ignore an intentional abort</h2>
-            <p>Branch on <code>err.name</code>. A deliberate cancel should never surface as an error in the console or UI:</p>
+            <h2>Fix 1: catch an intentional abort without hiding real failures</h2>
+            <p>Check the <code>signal</code> you passed, not the error. <code>signal.aborted</code> is <code>true</code> whatever reason was used, so it also covers a string reason or a custom error, which an <code>err.name</code> test misses. Test for <code>TimeoutError</code> first if you want to show a timeout differently from a cancel:</p>
 
             <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre><code>try {
-  const res = await fetch(url, { signal });
-  const data = await res.json();
-  render(data);
-} catch (err) {
-  if (err.name === 'AbortError') return;   // expected — we cancelled
-  // a real failure: network down, parse error, etc.
-  showError(err);
-}</code></pre>
+<pre><code>async function load(url, signal) {
+  try {
+    const res = await fetch(url, { signal });
+    return await res.json();
+  } catch (err) {
+    if (err?.name === 'TimeoutError') return { timedOut: true };  // AbortSignal.timeout() fired
+    if (signal.aborted) return { cancelled: true };               // any other abort, any reason
+    throw err;                                                    // a real failure: network, bad JSON
+  }
+}
+
+const controller = new AbortController();
+const pending = load('https://example.com/slow', controller.signal);
+controller.abort('user navigated away');
+console.log(await pending);
+console.log(await load('https://example.com/slow', AbortSignal.timeout(100)));</code></pre>
             </div>
+            <p>Output on Node.js 22.24.0 (Chromium 159 logs the same two objects, written <code>{cancelled: true}</code> and <code>{timedOut: true}</code>):</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>{ cancelled: true }
+{ timedOut: true }</code></pre>
+            </div>
+            <p>The <code>err?.</code> is there because <code>abort(null)</code> makes the promise reject with <code>null</code>, and <code>null.name</code> would throw inside your <code>catch</code>. An abort that nobody catches becomes an <a href="unhandled-promise-rejection.html">unhandled promise rejection</a>; in Node.js 22 that ends the process, as in the first output on this page.</p>
 
             <h2>Fix 2: the React useEffect cleanup pattern</h2>
-            <p>The highest-volume modern cause is React. In React 18 <strong>StrictMode</strong>, development mounts each component, unmounts it, and remounts it &mdash; running the effect's cleanup in between. If your effect correctly aborts the fetch on cleanup, that first request is cancelled and throws <code>AbortError</code>. This is the <em>recommended</em> pattern, not a bug &mdash; you just need to ignore the abort:</p>
+            <p>The most common cause in front-end code is React. With StrictMode on, React 18 and later run <a href="https://react.dev/reference/react/StrictMode#fixing-bugs-found-by-re-running-effects-in-development" target="_blank" rel="noopener">one extra setup and cleanup cycle for every Effect</a> in development. If your effect aborts its fetch in the cleanup, which is the recommended pattern, the first request is cancelled and rejects with <code>AbortError</code>. Keep the abort and ignore that rejection:</p>
 
             <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
@@ -185,146 +273,224 @@ await promise;
     .then(res =&gt; res.json())
     .then(setUser)
     .catch(err =&gt; {
-      if (err.name === 'AbortError') return;   // StrictMode cleanup — ignore
+      if (controller.signal.aborted) return;   // StrictMode cleanup or id changed: ignore
       setError(err);
     });
 
-  return () =&gt; controller.abort();             // cleanup cancels in-flight fetch
+  return () =&gt; controller.abort();             // cleanup cancels the in-flight fetch
 }, [id]);</code></pre>
             </div>
 
-            <p>Aborting on cleanup also fixes the classic "can't perform a React state update on an unmounted component" warning and prevents a stale response from overwriting a newer one when <code>id</code> changes quickly.</p>
+            <p>Tested with React 19.3.1 in Chromium 159 under <code>&lt;StrictMode&gt;</code>: the effect sent two requests, the first was cancelled (the network log shows <code>net::ERR_ABORTED</code>), <code>setError</code> was never called, and the second response rendered. Aborting in the cleanup also stops a slow response for an old <code>id</code> from overwriting the newer one.</p>
 
-            <h2>Fix 3: a fetch timeout with AbortController</h2>
-            <p>Cancelling after a deadline is the other big intentional case. The modern one-liner is <code>AbortSignal.timeout()</code>; the portable version uses a manual controller:</p>
-
+            <h2 id="timeouterror">TimeoutError: AbortSignal.timeout() is not an AbortError</h2>
+            <p><code>AbortSignal.timeout(ms)</code> aborts its signal with a <code>DOMException</code> named <code>TimeoutError</code>, and <code>fetch</code> rejects with the signal's reason. So the error you catch is a <code>TimeoutError</code>, and the common <code>if (err.name === 'AbortError') return;</code> lets it through:</p>
             <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre><code>// Modern (Node 17.3+, current browsers): rejects with TimeoutError after 5s
-const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+<pre><code>async function getJSON(url, ms) {
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(ms) });
+    return await res.json();
+  } catch (err) {
+    console.log(err.name + ': ' + err.message);
+    console.log(err.name === 'AbortError' ? 'caught by the AbortError filter' : 'NOT caught by the AbortError filter');
+  }
+}
 
-// Portable: manual controller + setTimeout
-const controller = new AbortController();
-const t = setTimeout(() =&gt; controller.abort(), 5000);
-try {
-  const res = await fetch(url, { signal: controller.signal });
-  return await res.json();
-} finally {
-  clearTimeout(t);                 // always clear so a fast response isn't aborted
-}</code></pre>
+await getJSON('https://example.com/slow', 100);</code></pre>
             </div>
+            <p>Output on Node.js 22.24.0:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>TimeoutError: The operation was aborted due to timeout
+NOT caught by the AbortError filter</code></pre>
+            </div>
+            <p>Output in Chromium 159:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>TimeoutError: signal timed out
+NOT caught by the AbortError filter</code></pre>
+            </div>
+            <p>That is usually what you want: a timeout is a failure the user should hear about, while a cancel is not. Three details to know:</p>
+            <ul>
+                <li><strong>Combining signals keeps the name.</strong> A fetch on <code>AbortSignal.any([userCancel.signal, AbortSignal.timeout(100)])</code> rejects with <code>TimeoutError</code> when the timeout fires first, and with <code>AbortError</code> when the user cancels first (Node.js 22.24.0 and Chromium 159).</li>
+                <li><strong>Node.js's own APIs differ.</strong> <code>readFile</code>, <code>timers/promises</code> and the others throw <code>AbortError</code> for a timeout too, with the <code>TimeoutError</code> in <code>err.cause</code> (see <a href="#node-apis">above</a>).</li>
+                <li><strong>It is your deadline, not the network's.</strong> A <code>TimeoutError</code> means your own timer ran out. When the network itself fails, fetch rejects with a <code>TypeError</code> instead (<code>TypeError: Failed to fetch</code> in Chromium 159). A connection that the browser gives up on is covered in <a href="net-err-connection-timed-out.html">net::ERR_CONNECTION_TIMED_OUT</a>.</li>
+            </ul>
+            <p>Version notes: <code>AbortSignal.timeout()</code> was added in Node.js 17.3.0 and 16.14.0, <code>AbortSignal.any()</code> in Node.js 20.3.0 and 18.17.0, and global <code>fetch</code> is available without a flag from Node.js 18.0.0 (Node.js API docs).</p>
 
-            <p>Forgetting <code>clearTimeout</code> is a subtle bug: the timer can fire <em>after</em> a successful response and abort a follow-up request that reused the same controller.</p>
-
-            <h2>Fix 4: give abort a reason ("aborted without reason")</h2>
-            <p>If you see <code>signal is aborted without reason</code>, you called <code>abort()</code> with no argument. Pass a reason so the rejection carries a cause you can branch on:</p>
+            <h2>Fix 3: a fetch timeout with a manual controller</h2>
+            <p>If you need a timer you can reset or cancel yourself, use a controller and <code>setTimeout</code>. Pass a <code>TimeoutError</code> as the reason, so both versions reject the same way and one <code>catch</code> handles both. A bare <code>controller.abort()</code> here would reject with <code>AbortError</code>, and your timeout would look like a cancel:</p>
 
             <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre><code>controller.abort(new DOMException('Request timed out', 'TimeoutError'));
-// or a simple value:
+<pre><code>// Built-in (Node.js 17.3+, current browsers): rejects with a TimeoutError
+async function withTimeout(url, ms) {
+  const res = await fetch(url, { signal: AbortSignal.timeout(ms) });
+  return res.json();
+}
+
+// Manual controller: give abort() a TimeoutError so it fails the same way
+async function withManualTimeout(url, ms) {
+  const controller = new AbortController();
+  const timer = setTimeout(
+    () =&gt; controller.abort(new DOMException('Request timed out', 'TimeoutError')), ms);
+  try {
+    const res = await fetch(url, { signal: controller.signal });
+    return await res.json();
+  } finally {
+    clearTimeout(timer);   // a fast response must not leave the timer running
+  }
+}
+
+await withTimeout('https://example.com/slow', 100).catch(err =&gt; console.log(err.name, err.message));
+await withManualTimeout('https://example.com/slow', 100).catch(err =&gt; console.log(err.name, err.message));</code></pre>
+            </div>
+            <p>Output on Node.js 22.24.0:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>TimeoutError The operation was aborted due to timeout
+TimeoutError Request timed out</code></pre>
+            </div>
+            <p>In Chromium 159 the first line reads <code>TimeoutError signal timed out</code>; the second is the same. The <code>clearTimeout</code> matters: without it the timer still fires after a fast response, which can abort a body that is still downloading, and in Node.js a pending timer keeps the process alive until it fires.</p>
+
+            <h2>Fix 4: give abort() a reason, and know what you get back</h2>
+            <p>If you see <code>signal is aborted without reason</code>, you called <code>abort()</code> with no argument; Chromium uses that text for the default reason (it first appears in Chromium's source at version 98). You can pass a reason, but <code>fetch</code> then rejects with <em>the reason itself</em>, not an <code>AbortError</code>:</p>
+
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>const controller = new AbortController();
+const pending = fetch('https://example.com/slow', { signal: controller.signal });
 controller.abort('user navigated away');
 
-// then distinguish causes:
-catch (err) {
-  if (signal.reason === 'user navigated away') return;
-  if (err.name === 'TimeoutError') showTimeout();
+try {
+  await pending;
+} catch (err) {
+  console.log(typeof err, err);
+  console.log(err.name === 'AbortError');
+  console.log(controller.signal.reason);
 }</code></pre>
             </div>
+            <p>Output, the same on Node.js 22.24.0 and Chromium 159:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>string user navigated away
+false
+user navigated away</code></pre>
+            </div>
+            <p>So a string reason breaks every <code>err.name</code> filter. Either pass an <code>Error</code> or <code>DOMException</code> with a name you can branch on, as in Fix 3, or check <code>signal.aborted</code> and <code>signal.reason</code> as in Fix 1. Aborting also stops a body that is already downloading: <code>await res.json()</code> rejects with the same <code>AbortError</code> if you abort after the headers arrive, so a half-read stream is never handed to you (a different problem from <a href="response-body-already-read.html">body stream already read</a>).</p>
 
             <h2>Aborting in axios (CanceledError)</h2>
-            <p>Axios uses the same <code>AbortController</code>, but reports the cancel as its own <code>CanceledError</code> (older versions: <code>axios.isCancel</code> / <code>Cancel</code>). Handle it the same way &mdash; treat a deliberate cancel as a no-op:</p>
+            <p>Axios accepts the same <code>AbortController</code> signal (since axios 0.22.0) but reports every cancel as its own <code>CanceledError</code>:</p>
 
             <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
 <pre><code>import axios, { isCancel } from 'axios';
 
 const controller = new AbortController();
-axios.get('/api/data', { signal: controller.signal })
-  .then(res =&gt; render(res.data))
-  .catch(err =&gt; {
-    if (isCancel(err)) return;             // expected cancel — ignore
-    if (err.name === 'CanceledError') return;
-    showError(err);
-  });
+const pending = axios.get('https://example.com/slow', { signal: controller.signal });
+controller.abort();
 
-controller.abort();   // cancels the axios request</code></pre>
+try {
+  await pending;
+} catch (err) {
+  console.log(err.name, err.code, err.message, isCancel(err));
+}</code></pre>
             </div>
+            <p>Output with axios 1.22.0 on Node.js 22.24.0:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>CanceledError ERR_CANCELED canceled true</code></pre>
+            </div>
+            <p>Unlike fetch, axios 1.22.0 also reports <code>AbortSignal.timeout()</code> as <code>CanceledError</code> (<code>isCancel(err)</code> is <code>true</code>), so <code>isCancel</code> alone cannot tell a timeout from a cancel. Axios's own <code>timeout</code> option is different again: <code>{ timeout: 100 }</code> rejects with <code>AxiosError</code>, code <code>ECONNABORTED</code>, message <code>timeout of 100ms exceeded</code>. The older <code>CancelToken</code> API is deprecated in favour of <code>AbortController</code>.</p>
 
             <h2>Cancelling many requests at once</h2>
-            <p>One controller can abort any number of requests that share its signal &mdash; useful for tearing down a whole screen's worth of fetches. And <code>AbortSignal.any()</code> combines several signals so a request is cancelled if <em>any</em> of them fires (for example, a per-request timeout <em>or</em> a global "user navigated away"):</p>
+            <p>One controller can abort any number of requests that share its signal, which is handy for tearing down a whole screen's fetches. <code>AbortSignal.any()</code> combines several signals so a request stops when <em>any</em> of them fires:</p>
 
             <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
 <pre><code>// One controller cancels a batch:
 const controller = new AbortController();
 const { signal } = controller;
-const results = await Promise.all([
-  fetch('/a', { signal }),
-  fetch('/b', { signal }),
-  fetch('/c', { signal }),
-]).catch(err =&gt; {
-  if (err.name === 'AbortError') return [];   // whole batch cancelled
+const batch = Promise.all([
+  fetch('https://example.com/a', { signal }),
+  fetch('https://example.com/b', { signal }),
+  fetch('https://example.com/c', { signal }),
+]);
+controller.abort();                        // stops all three
+const results = await batch.catch(err =&gt; {
+  if (signal.aborted) return [];           // whole batch cancelled
   throw err;
 });
-// controller.abort() now stops all three.
+console.log(results.length);               // 0
 
-// Combine a timeout with a manual cancel:
+// Combine a manual cancel with a timeout:
 const userCancel = new AbortController();
-const combined = AbortSignal.any([
-  userCancel.signal,
-  AbortSignal.timeout(5000),
-]);
-fetch('/slow', { signal: combined });   // aborts on whichever fires first</code></pre>
+const combined = AbortSignal.any([userCancel.signal, AbortSignal.timeout(100)]);
+const outcome = await fetch('https://example.com/slow', { signal: combined }).catch(err =&gt; err.name);
+console.log(outcome);                      // TimeoutError (the timeout fired first)</code></pre>
             </div>
 
-            <p>Remember a controller cannot be reused after it aborts &mdash; for a fresh batch, create a new <code>AbortController</code>.</p>
+            <p>A controller cannot be reset after it aborts: its signal stays aborted, and every later fetch that uses it rejects at once. For a fresh batch, create a new <code>AbortController</code>.</p>
 
-            <h2>When it really is a bug</h2>
-            <p>If you never call <code>abort()</code> and still get <code>AbortError</code>, check for: a single <code>AbortController</code> shared across multiple requests (aborting one aborts all and the controller cannot be reused after <code>abort()</code> &mdash; create a fresh one per request); a signal that was already aborted before the fetch started; or a timeout so short that normal responses never arrive. Each produces an abort you did not intend.</p>
+            <h2 id="real-bug">When it really is a bug</h2>
+            <p>If you never call <code>abort()</code> and still get <code>AbortError</code>, look for one of these:</p>
+            <ul>
+                <li><strong>A shared controller.</strong> One <code>AbortController</code> used by several requests: aborting one aborts all, and the controller cannot be reused afterwards. Create one per request.</li>
+                <li><strong>An already-aborted signal.</strong> A fetch started with a signal that fired earlier rejects immediately, before any network traffic. In Node.js 22.24.0 the message is the same <code>This operation was aborted</code>, so check <code>signal.aborted</code> before the call when debugging.</li>
+                <li><strong>A framework reusing your signal.</strong> Code that copies a request's options for a retry or a cache refresh copies the signal too. A reported case is <a href="https://github.com/vercel/next.js/issues/54045" target="_blank" rel="noopener">Next.js issue #54045</a>, where time-based revalidation re-sent a fetch with the original, already-aborted signal and failed with <code>DOMException [AbortError]: This operation was aborted</code> on Node.js 18.17.1.</li>
+                <li><strong>A timeout that is too short</strong>, if you abort with no reason from a timer. The fix is in Fix 3: give that abort a <code>TimeoutError</code> reason so it stops looking like a cancel.</li>
+            </ul>
 
             <h2>Debugging checklist</h2>
             <ul style="list-style:none;padding-left:0;">
-                <li>&#10003; Ask first: did <em>I</em> mean to abort (cancel / timeout / cleanup)? If yes, ignore it</li>
-                <li>&#10003; Swallow intentional aborts with <code>if (err.name === 'AbortError') return;</code></li>
+                <li>&#10003; Read the message to find the runtime: <code>signal is aborted without reason</code> = Chromium, <code>This operation was aborted</code> = Node.js fetch, <code>The operation was aborted</code> = a Node.js API (or Firefox / Bun with a full stop)</li>
+                <li>&#10003; Ask first: did <em>I</em> mean to abort (cancel, cleanup, superseded request)? If yes, return early</li>
+                <li>&#10003; Filter with <code>if (signal.aborted) return;</code>, not only <code>err.name === 'AbortError'</code></li>
+                <li>&#10003; Timeouts from <code>AbortSignal.timeout()</code> arrive as <code>TimeoutError</code> in fetch; handle them as failures</li>
                 <li>&#10003; React? Abort in the <code>useEffect</code> cleanup and ignore the StrictMode abort</li>
-                <li>&#10003; Timeout? Use <code>AbortSignal.timeout(ms)</code>, and <code>clearTimeout</code> on the manual version</li>
-                <li>&#10003; Create a <strong>new</strong> <code>AbortController</code> per request &mdash; they can't be reused after <code>abort()</code></li>
-                <li>&#10003; "aborted without reason"? Pass a reason to <code>abort()</code></li>
+                <li>&#10003; Manual timer? Abort with a <code>TimeoutError</code> reason and always <code>clearTimeout</code></li>
+                <li>&#10003; Create a <strong>new</strong> <code>AbortController</code> per request; a used one stays aborted</li>
+                <li>&#10003; Node.js stack trace? Read the top frame for the API and <code>[cause]</code> for the reason</li>
             </ul>
 
             <section class="faq-section">
                 <h2>Frequently Asked Questions</h2>
                 <details>
                     <summary>What does 'AbortError: The operation was aborted' mean?</summary>
-                    <p>It means a fetch (or other abortable operation) was cancelled because an <code>AbortController</code> called <code>abort()</code>, or its <code>AbortSignal</code> fired. The request did not fail on the network &mdash; it was deliberately stopped, either by your own code, a timeout, or a framework cleanup.</p>
+                    <p>An AbortSignal fired while an operation was still running, so the operation stopped and rejected. Nothing failed on the network. Those exact words, with no full stop, come from Node.js's own APIs (fs, timers/promises, events, stream, child_process), which throw an AbortError with code ABORT_ERR. Firefox and Bun use the same words with a full stop for fetch. Chromium 159 says 'signal is aborted without reason' and Node.js 22.24.0 fetch says 'This operation was aborted'.</p>
                 </details>
                 <details>
                     <summary>Is AbortError a real error or expected?</summary>
-                    <p>Most of the time it is expected. If you aborted on purpose &mdash; a timeout, a user navigating away, a newer request superseding an old one &mdash; <code>AbortError</code> is the normal signal that the cancel worked, and you should catch and ignore it. It is only a bug when nothing in your code intended to abort.</p>
+                    <p>Most of the time it is expected. If you aborted on purpose (a user navigating away, a newer request replacing an old one, a React effect cleanup), AbortError is the signal that the cancel worked, and you should catch it and do nothing. It is only a bug when nothing in your code meant to abort.</p>
                 </details>
                 <details>
                     <summary>How do I ignore an intentional AbortError?</summary>
-                    <p>Check the error name in your catch block: <code>if (err.name === 'AbortError') return;</code> &mdash; swallow it and do nothing. Only report or retry for other errors. This stops a deliberate cancel from showing up as an error in the console or UI.</p>
+                    <p>In the catch block, check the signal you passed rather than the error: if (signal.aborted) return; That works whatever reason was passed to abort(), including a string, in every runtime. Checking err.name === 'AbortError' misses timeouts (they are TimeoutError) and custom reasons (the rejection is the reason itself).</p>
                 </details>
                 <details>
                     <summary>Why do I get AbortError in React useEffect?</summary>
-                    <p>React 18 StrictMode mounts, unmounts, and remounts components in development, running each effect's cleanup. If your effect aborts the fetch on cleanup (the recommended pattern), the first run's request is aborted and throws <code>AbortError</code>. This is correct behaviour &mdash; catch and ignore <code>AbortError</code> so the false alarm disappears.</p>
+                    <p>In development, React StrictMode (React 18 and later) runs one extra setup and cleanup cycle for every Effect. If your effect aborts its fetch in the cleanup, which is the recommended pattern, the first request is cancelled and rejects with AbortError. That is correct behaviour: return early when controller.signal.aborted is true and the false alarm goes away.</p>
                 </details>
                 <details>
-                    <summary>How do I add a fetch timeout with AbortController?</summary>
-                    <p>Use <code>AbortSignal.timeout(ms)</code> as the fetch signal, or create an <code>AbortController</code> and call <code>abort()</code> from a <code>setTimeout</code>. When the time elapses the fetch rejects with <code>AbortError</code> (or a <code>TimeoutError</code> for <code>AbortSignal.timeout</code> in newer runtimes), which you handle as a timeout case.</p>
+                    <summary>Does AbortSignal.timeout() throw AbortError?</summary>
+                    <p>Not for fetch. In Chromium 159, Node.js 22.24.0 and Bun 1.4.5, a fetch with AbortSignal.timeout() rejects with a DOMException named TimeoutError ('signal timed out', 'The operation was aborted due to timeout' and 'The operation timed out.' respectively), so an err.name === 'AbortError' check does not catch it. Node.js's own APIs are the exception: they still throw AbortError and put the TimeoutError in err.cause.</p>
                 </details>
                 <details>
                     <summary>What is 'signal is aborted without reason'?</summary>
-                    <p>It is the same family of error &mdash; the <code>AbortSignal</code> was aborted but no reason argument was passed to <code>abort()</code>. Pass a reason, e.g. <code>controller.abort(new DOMException('timeout', 'TimeoutError'))</code> or <code>controller.abort('user cancelled')</code>, so the rejection carries a meaningful cause you can branch on.</p>
+                    <p>It is Chromium's message for the default abort reason: you called controller.abort() with no argument. The string first appears in Chromium's source at version 98. Chrome and Edge show it; Node.js says 'This operation was aborted' for the same call. It is still an ordinary AbortError, so the same handling applies.</p>
+                </details>
+                <details>
+                    <summary>Why does my catch block get a string instead of an error?</summary>
+                    <p>Because you passed a reason to abort(). fetch rejects with signal.reason itself, so controller.abort('user navigated away') makes the promise reject with that string, and err.name is undefined. Pass an Error or DOMException as the reason if you want a name to branch on, or check signal.aborted and signal.reason instead.</p>
                 </details>
             </section>
 
             <h2>References</h2>
             <ul>
                 <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/AbortController" target="_blank" rel="noopener">AbortController</a> (MDN)</li>
-                <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal" target="_blank" rel="noopener">AbortSignal</a> (MDN)</li>
+                <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/AbortSignal/timeout_static" target="_blank" rel="noopener">AbortSignal: timeout() static method</a> (MDN)</li>
+                <li><a href="https://nodejs.org/api/errors.html#abort_err" target="_blank" rel="noopener">Errors: ABORT_ERR</a> (Node.js documentation)</li>
             </ul>
 
             <div class="tool-cta">
@@ -347,6 +513,8 @@ fetch('/slow', { signal: combined });   // aborts on whichever fires first</code
             <h2>Related Errors</h2>
             <ul>
                 <li><a href="failed-to-fetch.html">TypeError: Failed to fetch</a> &mdash; a genuine network failure (not a cancel)</li>
+                <li><a href="net-err-connection-timed-out.html">net::ERR_CONNECTION_TIMED_OUT</a> &mdash; the network timed out, not your AbortSignal</li>
+                <li><a href="unhandled-promise-rejection.html">Unhandled promise rejection</a> &mdash; what an uncaught abort turns into</li>
                 <li><a href="err-connection-refused.html">net::ERR_CONNECTION_REFUSED</a> &mdash; the server was unreachable</li>
                 <li><a href="response-body-already-read.html">body stream already read</a> &mdash; another common fetch gotcha</li>
                 <li><a href="../errors.html">&larr; All error references</a></li>
