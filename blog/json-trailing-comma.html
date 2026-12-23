@@ -4,13 +4,12 @@
     <meta charset="UTF-8">
     <link rel="icon" type="image/svg+xml" href="../favicon.svg">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="JSON trailing comma errors happen because JSON is stricter than JavaScript. Why trailing commas are invalid, how to find them, and how to remove them.">
-    <meta name="keywords" content="json trailing comma, trailing comma json error, remove trailing comma json, json syntax error comma, json vs javascript comma">
+    <meta name="description" content="JSON trailing comma errors in Node.js, Chrome and Python 3.13 (Illegal trailing comma before end of object), which line to check, and a fix that keeps strings safe.">
     <meta name="author" content="Pasindu Ishan">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="https://jsondevtools.org/blog/json-trailing-comma.html">
-    <meta property="og:title" content="JSON Trailing Comma Error &ndash; Why It Happens and How to Remove It">
-    <meta property="og:description" content="Trailing commas are valid in JavaScript but forbidden in JSON. Learn where they come from and how to find and remove them quickly.">
+    <meta property="og:title" content="JSON Trailing Comma Error (&quot;Illegal trailing comma before end of object&quot;)">
+    <meta property="og:description" content="The exact trailing comma message in Node.js, Chrome, Python 3.12 and 3.13, Go, jq and npm, why most of them point at the line after the comma, and how to remove the commas without a regex.">
     <meta property="og:url" content="https://jsondevtools.org/blog/json-trailing-comma.html">
     <meta property="og:type" content="article">
     <meta name="twitter:card" content="summary_large_image">
@@ -18,7 +17,7 @@
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     <meta name="twitter:image" content="https://jsondevtools.org/og-image.png">
-    <title>JSON Trailing Comma Error &ndash; Why It Happens and How to Remove It</title>
+    <title>JSON Trailing Comma Error (&quot;Illegal trailing comma before end of object&quot;)</title>
     <link rel="stylesheet" href="../css/styles.css">
     <link rel="stylesheet" href="../css/dark-mode.css">
     <link rel="stylesheet" href="../css/blog.css">
@@ -39,11 +38,12 @@
     {
       "@context": "https://schema.org",
       "@type": "Article",
-      "headline": "JSON Trailing Comma Error – Why It Happens and How to Remove It",
-      "description": "Trailing commas are valid in JavaScript but forbidden in JSON per RFC 8259. Learn how to find and fix them.",
+      "headline": "JSON Trailing Comma Error (\"Illegal trailing comma before end of object\")",
+      "description": "The exact message a trailing comma produces in Node.js, Chrome, Bun, Python 3.12 and 3.13, Go, jq, PHP, Ruby and npm, with the version boundaries, which line each parser points at, and how to remove trailing commas without corrupting strings.",
+      "image": "https://jsondevtools.org/og-image.png",
       "author": { "@type": "Person", "name": "Pasindu Ishan", "url": "https://jsondevtools.org/about.html" },
       "datePublished": "2026-05-04",
-      "dateModified": "2026-07-23",
+      "dateModified": "2026-12-24",
       "publisher": { "@type": "Organization", "name": "JSON Dev Tools", "url": "https://jsondevtools.org/" }
     }
     </script>
@@ -54,18 +54,28 @@
       "mainEntity": [
         {
           "@type": "Question",
-          "name": "Why does JSON not allow trailing commas?",
-          "acceptedAnswer": { "@type": "Answer", "text": "JSON follows RFC 8259, which was designed to be simple and unambiguous to parse across all programming languages. The spec explicitly forbids trailing commas to keep parsers simple. JavaScript ES5+ allows trailing commas as a developer convenience, but JSON is a data format — not JavaScript — and was intentionally kept more strict." }
+          "name": "What error does a trailing comma cause in Python?",
+          "acceptedAnswer": { "@type": "Answer", "text": "From Python 3.13 the json module names it: 'Illegal trailing comma before end of object' or 'Illegal trailing comma before end of array', and the line and column point at the comma itself. Python 3.12 and earlier report 'Expecting property name enclosed in double quotes' for an object and 'Expecting value' for an array, pointing at the closing bracket. Both were checked on Python 3.12.13, 3.13.0 and 3.13.18." }
         },
         {
           "@type": "Question",
-          "name": "What error message does a trailing comma produce?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Different parsers report it differently. Node.js and modern browsers show 'SyntaxError: Unexpected token }' or 'SyntaxError: Expected double-quoted property name in JSON'. Python shows 'json.decoder.JSONDecodeError: Expecting property name enclosed in double quotes'. All point to the character just after the trailing comma." }
+          "name": "What does JSON.parse say about a trailing comma?",
+          "acceptedAnswer": { "@type": "Answer", "text": "In Node.js 22.24.0 and Chromium 159 a trailing comma in an object gives 'Expected double-quoted property name in JSON at position 8 (line 1 column 9)' for {\"a\": 1,}, and a trailing comma in an array gives Unexpected token ']', \"[1, 2,]\" is not valid JSON. Node.js 18 and earlier say 'Unexpected token } in JSON at position 8' instead." }
         },
         {
           "@type": "Question",
-          "name": "Is there a JSON format that allows trailing commas?",
-          "acceptedAnswer": { "@type": "Answer", "text": "JSON5 is a superset of JSON that allows trailing commas, single-quoted strings, and comments. VS Code uses JSONC (JSON with Comments) for its settings files. However, these formats require their own parsers and are not compatible with standard JSON.parse() or most API clients." }
+          "name": "Why does the error point at the line after the comma?",
+          "acceptedAnswer": { "@type": "Answer", "text": "The comma itself is legal until the parser sees what follows it. After a comma inside an object it needs another key, so it fails on the closing brace, which is often on the next line. Look one token back from the reported position. Python 3.13 is the exception: it reports the position of the comma." }
+        },
+        {
+          "@type": "Question",
+          "name": "Can JSON.parse accept trailing commas?",
+          "acceptedAnswer": { "@type": "Answer", "text": "No. JSON.parse has no option for it, and neither does Python's json module. Parse the text with a parser that allows them, such as json5 or Microsoft's jsonc-parser with allowTrailingComma, then write it back out with JSON.stringify. Avoid a regex: it also changes commas inside string values." }
+        },
+        {
+          "@type": "Question",
+          "name": "Does tsconfig.json allow trailing commas?",
+          "acceptedAnswer": { "@type": "Answer", "text": "Yes. TypeScript reads tsconfig.json with its own lenient parser, and tsc 7.1.2 compiled a project whose tsconfig.json had trailing commas with exit code 0. package.json does not: npm stops with 'npm error code EJSONPARSE' and the note 'package.json must be actual JSON, not just JavaScript.'" }
         }
       ]
     }
@@ -83,137 +93,326 @@
                 <a href="./">Blog</a> &rsaquo;
                 <span>JSON Trailing Comma Error</span>
             </nav>
-            <h1>JSON Trailing Comma Error &ndash; Why It Happens and How to Remove It</h1>
+            <h1>JSON Trailing Comma Error (&quot;Illegal trailing comma before end of object&quot;)</h1>
             <div class="article-meta-author">By <a href="../about.html">Pasindu Ishan</a> &middot; Senior Software Engineer, Data Streaming</div>
-            <div class="article-meta">Published May 2026 &middot; Updated July 2026 &middot; 4 min read</div>
+            <div class="article-meta">Published May 2026 &middot; Updated December 2026 &middot; 8 min read</div>
         </div>
     </header>
 
     <main>
         <article class="blog-article">
 
-
-            <p>A trailing comma in JSON is a comma placed after the last item in an object or array, with nothing following it before the closing bracket. It's one of the most common JSON errors &mdash; and it's almost always caused by the fact that JavaScript allows trailing commas, but JSON does not.</p>
-
-            <h2>What a trailing comma looks like</h2>
-            <div class="code-block">
-                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre>// This is INVALID JSON &mdash; trailing comma after "NYC"
-{
-  "name": "Alice",
-  "city": "NYC",
-}
-
-// Also invalid in an array:
-["red", "green", "blue",]
-
-// Both are valid JavaScript, but will fail JSON.parse()</pre>
+            <div style="background:var(--light-bg);border:1px solid var(--border-color);border-left:4px solid var(--primary-color);border-radius:8px;padding:1rem 1.5rem;margin:0 0 1.5rem;">
+                <p style="margin:0 0 0.5rem;"><strong>Quick answer</strong></p>
+                <ul style="margin:0;padding-left:1.25rem;">
+                    <li>Delete the comma after the last item in the object or array. JSON has no option to allow it.</li>
+                    <li>Most parsers point at the <em>closing bracket after</em> the comma, often on the next line. Python 3.13+ points at the comma itself. <a href="#position">Which line to look at</a>.</li>
+                    <li>In <code>package.json</code>, npm stops with <code>EJSONPARSE</code>. In <code>tsconfig.json</code> a trailing comma is fine. <a href="#config-files">Config files</a>.</li>
+                    <li>Removing them in bulk? Don't use a regex, it also edits strings. Re-parse with json5 or jsonc-parser. <a href="#remove">Safe removal</a>.</li>
+                </ul>
             </div>
 
-            <h2>Why JSON forbids trailing commas</h2>
-            <p>JSON is defined by <a href="https://www.rfc-editor.org/rfc/rfc8259" rel="noopener noreferrer">RFC 8259</a>. The grammar for an object is explicitly: a sequence of key-value pairs separated by commas, with no trailing comma allowed. The reason is simplicity: keeping the grammar unambiguous means any language can implement a JSON parser consistently without edge cases.</p>
-            <p>JavaScript (ES5 and later) allows trailing commas in object literals, array literals, and function parameters as a developer convenience &mdash; makes diffs cleaner when you add or remove a line. But JSON predates this and was intentionally kept stricter.</p>
-
-            <h2>Where trailing commas come from</h2>
-
-            <h3>Copy-pasting from JavaScript source code</h3>
-            <p>If you copy a JavaScript object literal and paste it as JSON &mdash; perhaps into a config file or an API testing tool &mdash; trailing commas come along with it.</p>
-
-            <h3>Manual editing</h3>
-            <p>You add a new field to a JSON object and forget to remove the comma from what is now the second-to-last field after rearranging. Or you delete the last field but leave its preceding comma on the field above.</p>
+            <h2>The exact error</h2>
+            <p>The same two inputs, <code>{"a": 1,}</code> and <code>[1, 2,]</code>, run through each parser:</p>
             <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre>// You had:
-{
+<pre>// trailing.js
+for (const text of ['{"a": 1,}', '[1, 2,]']) {
+  try { JSON.parse(text); } catch (e) { console.log(String(e)); }
+}</pre>
+            </div>
+            <div class="code-block">
+<pre># node trailing.js (Node.js 22.24.0); Chromium 159.0.8154.112 prints the same
+SyntaxError: Expected double-quoted property name in JSON at position 8 (line 1 column 9)
+SyntaxError: Unexpected token ']', "[1, 2,]" is not valid JSON
+
+# bun trailing.js (Bun 1.4.5)
+SyntaxError: JSON Parse error: Property name must be a string literal
+SyntaxError: JSON Parse error: Unexpected comma at the end of array expression</pre>
+            </div>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre># trailing.py
+import json
+
+for text in ['{"a": 1,}', '[1, 2,]']:
+    try:
+        json.loads(text)
+    except json.JSONDecodeError as e:
+        print(f"{type(e).__module__}.{type(e).__name__}: {e}")</pre>
+            </div>
+            <div class="code-block">
+<pre># python3 trailing.py (Python 3.13.18; 3.13.0 prints the same)
+json.decoder.JSONDecodeError: Illegal trailing comma before end of object: line 1 column 8 (char 7)
+json.decoder.JSONDecodeError: Illegal trailing comma before end of array: line 1 column 6 (char 5)
+
+# python3.12 trailing.py (Python 3.12.13; 3.11.15 prints the same)
+json.decoder.JSONDecodeError: Expecting property name enclosed in double quotes: line 1 column 9 (char 8)
+json.decoder.JSONDecodeError: Expecting value: line 1 column 7 (char 6)</pre>
+            </div>
+            <p>A trailing comma is a comma after the last member of an object or the last element of an array. JavaScript source allows it, JSON does not, so the parser reads the comma as a promise of one more item and then finds a closing bracket instead. Every message above is that one mistake, and the fix is always to delete the comma.</p>
+
+            <p>Other parsers, given the same two inputs:</p>
+            <table>
+                <thead>
+                    <tr><th>Parser (version tested)</th><th><code>{"a": 1,}</code></th><th><code>[1, 2,]</code></th></tr>
+                </thead>
+                <tbody>
+                    <tr><td>Go <code>encoding/json</code> (go1.27.5)</td><td><code>invalid character '}' looking for beginning of object key string</code></td><td><code>invalid character ']' looking for beginning of value</code></td></tr>
+                    <tr><td><code>jq .</code> (jq 1.7)</td><td><code>jq: parse error: Expected another key-value pair at line 1, column 9</code></td><td><code>jq: parse error: Expected another array element at line 1, column 7</code></td></tr>
+                    <tr><td>PHP <code>json_decode</code> (PHP 8.3.6)</td><td colspan="2">Returns <code>NULL</code>. <code>json_last_error_msg()</code> is <code>Syntax error</code>; with <code>JSON_THROW_ON_ERROR</code> it throws <code>JsonException: Syntax error</code></td></tr>
+                    <tr><td>Ruby <code>JSON.parse</code> (Ruby 3.3.6, json 2.7.2)</td><td><code>JSON::ParserError: unexpected token at '{"a": 1,}'</code></td><td><code>JSON::ParserError: unexpected token at ']'</code></td></tr>
+                </tbody>
+            </table>
+            <p>Firefox words it differently again: MDN's trailing-commas page shows <code>JSON.parse: unexpected character at line 1 column 14 of the JSON data</code> for <code>[1, 2, 3, 4, ]</code>. Firefox and Safari were not tested for this page. Bun runs on JavaScriptCore, the engine Safari uses, but that does not prove Safari prints the same text.</p>
+
+            <h2 id="position">Which line to look at</h2>
+            <p>On a one-line input the position hardly matters. In a real file it does, because most parsers report the character <em>after</em> the comma. Here is a config file with the comma left behind after its last line was deleted:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre>{
   "host": "localhost",
   "port": 5432,
-  "db": "mydb"
-}
-
-// You delete the last line:
-{
-  "host": "localhost",
-  "port": 5432,   // &larr; now a trailing comma &mdash; easy to miss
 }</pre>
             </div>
-
-            <h3>Code generation bugs</h3>
-            <p>If you're building JSON strings by concatenating items in a loop, a naive join can produce a trailing comma:</p>
             <div class="code-block">
-                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre>// Bug: produces trailing comma
-const parts = items.map(i => `"${i.name}": ${i.value}`);
-const json = '{' + parts.join(',') + ',}'; // extra comma before }
-
-// Correct approach &mdash; always use JSON.stringify():
-const obj = {};
-items.forEach(i => { obj[i.name] = i.value; });
-const json = JSON.stringify(obj);</pre>
+<pre># Node.js 22.24.0 and Chromium 159: JSON.parse(text)
+SyntaxError: Expected double-quoted property name in JSON at position 41 (line 4 column 1)
+# Python 3.13.18: json.loads(text)
+json.decoder.JSONDecodeError: Illegal trailing comma before end of object: line 3 column 15 (char 39)
+# Python 3.12.13: json.loads(text)
+json.decoder.JSONDecodeError: Expecting property name enclosed in double quotes: line 4 column 1 (char 41)
+# jq 1.7: jq . config.json
+jq: parse error: Expected another key-value pair at line 4, column 1</pre>
             </div>
+            <ul>
+                <li><strong>Line 4, column 1</strong> is the closing <code>}</code>. Node, Chrome, Python 3.12 and jq all point there, and line 4 has nothing wrong on it. The comma is on the last line before it that has content, here line 3.</li>
+                <li><strong>Line 3, column 15</strong> is the comma itself. Python 3.13 looks back to the comma when it finds a closing bracket where a key or value should be, and reports the comma's position.</li>
+                <li><strong>Object or array:</strong> V8 (Node and Chrome) words the two cases differently. <code>Expected double-quoted property name</code> means an object. <code>Unexpected token ']'</code> means an array, and V8 quotes the text around the error instead of giving a position.</li>
+            </ul>
+            <p>The Python 3.12 object message, <code>Expecting property name enclosed in double quotes</code>, is the same one Python gives for single-quoted or unquoted keys, so on 3.12 and earlier a trailing comma is only one of several causes: <a href="../errors/expecting-property-name-double-quotes.html">Expecting property name enclosed in double quotes</a> covers the others. Its array message, <code>Expecting value</code>, is even more general; see <a href="../errors/jsondecodeerror-expecting-value.html">JSONDecodeError: Expecting value</a>. On 3.13 and later the message names the trailing comma.</p>
 
-            <h2>How to find and remove trailing commas</h2>
-            <p>The fastest way is to paste your JSON into the <a href="../json-validator.html">JSON Validator</a>. It parses the input and reports the exact line and column where the trailing comma appears. For most text editors, you can then jump directly to that line.</p>
+            <h2>Older versions say it differently</h2>
+            <p>If your message doesn't match the ones above, it is probably from an older runtime. These lines were not captured. They are built from the message templates in each release, which were read from the binaries with <code>strings</code>:</p>
+            <div class="code-block">
+<pre># Node.js 18 and earlier (template "Unexpected token % in JSON at position %")
+SyntaxError: Unexpected token } in JSON at position 8
+SyntaxError: Unexpected token ] in JSON at position 6
 
-            <p>If you need to strip trailing commas programmatically (for example, you're receiving JSON5-like input from a legacy system), you can use a regex as a pre-processing step before parsing. This is not recommended for production without thorough testing, but useful for one-off cleanup:</p>
+# Node.js 19 and 20 (no "(line N column N)" suffix yet)
+SyntaxError: Expected double-quoted property name in JSON at position 8</pre>
+            </div>
+            <ul>
+                <li><strong>Node.js:</strong> Node.js 18.20.8, the last 18.x release, has only the old <code>Unexpected token % in JSON at position %</code> template. Node.js 19.8.1 and 20.20.2 have <code>Expected double-quoted property name in JSON at position %</code> but no line and column. Node.js 21.0.0 (V8 11.8) is the first release checked that has the <code>(line % column %)</code> form, and Node.js 22.0.0 has it too.</li>
+                <li><strong>Python:</strong> the <code>Illegal trailing comma</code> messages are in <code>Lib/json/decoder.py</code> from Python 3.13.0, and 3.13.0 printed them in a test. Python 3.12.13, the newest 3.12 tested, still prints <code>Expecting property name enclosed in double quotes</code> and <code>Expecting value</code>.</li>
+            </ul>
+
+            <h2>Why JSON forbids trailing commas</h2>
+            <p>The JSON grammar in RFC 8259 puts a comma only <em>between</em> two members of an object, or between two values of an array. There is no rule that lets a comma come right before <code>}</code> or <code>]</code>, so a parser has no way to accept one without breaking the standard. JavaScript has always allowed a trailing comma in array literals and now allows one in object literals too (<a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Trailing_commas" target="_blank" rel="noopener">MDN: Trailing commas</a>), but <code>JSON.parse</code> follows the JSON grammar, not the JavaScript one. That is why text that works pasted into a <code>.js</code> file fails as <code>.json</code>.</p>
+
+            <h2>Where trailing commas come from</h2>
+            <ul>
+                <li><strong>Deleting the last line.</strong> You remove <code>"db": "mydb"</code> from the end of an object, and the comma on the line above is now the last character before <code>}</code>. This is the config-file case above.</li>
+                <li><strong>Copying a JavaScript object.</strong> Formatters add them: Prettier 3.10.3, with no config file, put a comma after the last property of a multi-line object literal. So an object copied from source into a JSON file or an API client often brings one along.</li>
+                <li><strong>Building JSON by hand in a loop.</strong> Appending <code>item + ","</code> for every item leaves one after the last. <code>JSON.stringify()</code> and <code>json.dumps()</code> never write a trailing comma, so build the data and serialize it instead of concatenating strings.</li>
+            </ul>
+            <p>If the parser complains about a comma that is <em>missing</em> rather than extra, that is a different error: see <a href="json-missing-comma.html">JSON missing comma</a>. For the other syntax errors next to this one (single quotes, comments, <code>NaN</code>), the <a href="common-json-errors.html">common JSON errors</a> guide has a side-by-side table.</p>
+
+            <h2 id="config-files">package.json, tsconfig.json and other config files</h2>
+            <p>Whether a trailing comma breaks a config file depends on which program reads it, not on the <code>.json</code> extension.</p>
+            <p><strong><code>package.json</code> must be strict JSON.</strong> With a trailing comma after the last script, <code>npm install</code> (npm 10.9.9 on Node.js 22.24.0) stops before doing anything:</p>
             <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre>// Removes trailing commas before } or ]
-// WARNING: This regex can fail on commas inside strings &mdash; use with care
-function stripTrailingCommas(jsonString) {
-    return jsonString.replace(/,\s*([}\]])/g, '$1');
+<pre>{
+  "name": "demo",
+  "version": "1.0.0",
+  "scripts": {
+    "start": "node index.js",
+  }
 }</pre>
             </div>
-
-            <h2>Prevent trailing commas upstream</h2>
-            <p>The best fix is to never construct JSON by string concatenation. Always use <code>JSON.stringify()</code> in JavaScript or <code>json.dumps()</code> in Python. These serializers always produce valid JSON with no trailing commas.</p>
-
+            <div class="code-block">
+<pre>npm error code EJSONPARSE
+npm error path /app/package.json
+npm error JSON.parse Expected double-quoted property name in JSON at position 89 (line 6 column 3) while parsing near "... \"node index.js\",\n  }\n}\n"
+npm error JSON.parse Failed to parse JSON data.
+npm error JSON.parse Note: package.json must be actual JSON, not just JavaScript.
+npm error A complete log of this run can be found in: /home/claude/.npm/_logs/2026-12-23T22_48_25_140Z-debug-0.log</pre>
+            </div>
+            <p>Line 6 column 3 is the <code>}</code> that closes <code>"scripts"</code>; the comma is at the end of line 5. <code>npm run start</code> fails with the same <code>EJSONPARSE</code>. Plain <code>node index.js</code> still ran in the same folder on Node.js 22.24.0, so "the app starts but npm fails" points at this. <code>require('./package.json')</code> does throw, with the file path in front of the V8 message.</p>
+            <p><strong><code>tsconfig.json</code> accepts trailing commas.</strong> TypeScript reads it with its own lenient parser. This file compiled with <code>npx tsc -p .</code> on TypeScript 7.1.2, with no output and exit code 0:</p>
             <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre>// JavaScript &mdash; always produces valid JSON
-const data = { name: "Alice", city: "NYC" };
-const json = JSON.stringify(data, null, 2);
+<pre>{
+  "compilerOptions": {
+    "strict": true,
+    "target": "es2022",
+  },
+}</pre>
+            </div>
+            <p>Files read as JSONC (JSON with Comments) or JSON5 may accept trailing commas, depending on the tool. Don't copy such a file into something that reads strict JSON, such as <code>package.json</code>, an HTTP request body or <code>JSON.parse</code>. Comments break strict JSON the same way: <a href="json-comments-not-allowed.html">JSON does not allow comments</a>.</p>
 
-// Python &mdash; always produces valid JSON
+            <h2 id="remove">Remove trailing commas without breaking strings</h2>
+            <p>The usual snippet is a regular expression that drops a comma before <code>}</code> or <code>]</code>. It can't tell a comma in the data from a comma inside a string, and it fails silently:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre>{
+  "note": "use [a, b,] here",
+  "tags": ["x", "y",],
+}</pre>
+            </div>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre>// strip-regex.js: shows why the regex is unsafe; do not use it
+const fs = require('fs');
+const text = fs.readFileSync('settings.json', 'utf8');
+const fixed = text.replace(/,\s*([}\]])/g, '$1');
+console.log(JSON.parse(fixed).note);</pre>
+            </div>
+            <div class="code-block">
+<pre>use [a, b] here</pre>
+            </div>
+            <p>The file now parses, but the <code>note</code> value has changed from <code>use [a, b,] here</code> to <code>use [a, b] here</code> and nothing reported it. The safe approach is to parse the text with a parser that allows trailing commas and write it back out as strict JSON. With <code>json5</code> (2.2.3) in Node.js:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre>// strip-json5.js: npm install json5
+const fs = require('fs');
+const JSON5 = require('json5');
+const data = JSON5.parse(fs.readFileSync('settings.json', 'utf8'));
+fs.writeFileSync('settings.clean.json', JSON.stringify(data, null, 2) + '\n');
+console.log(JSON.stringify(data));</pre>
+            </div>
+            <div class="code-block">
+<pre>{"note":"use [a, b,] here","tags":["x","y"]}</pre>
+            </div>
+            <p>JSON5 also accepts comments, single quotes and unquoted keys, and the rewrite drops comments. If you'd rather find and fix the commas yourself, Microsoft's <code>jsonc-parser</code> (3.3.1) can list every one in a single pass, where <code>JSON.parse</code> stops at the first:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre>// find-commas.js: npm install jsonc-parser
+const fs = require('fs');
+const { parse, printParseErrorCode } = require('jsonc-parser');
+const text = fs.readFileSync('settings.json', 'utf8');
+
+const lenient = [];
+const data = parse(text, lenient, { allowTrailingComma: true });
+console.log(JSON.stringify(data), 'errors:', lenient.length);
+
+const strict = [];
+parse(text, strict);
+for (const e of strict) {
+  const before = text.slice(0, e.offset).split('\n');
+  console.log(printParseErrorCode(e.error), 'line', before.length, 'column', before.at(-1).length + 1);
+}</pre>
+            </div>
+            <div class="code-block">
+<pre>{"note":"use [a, b,] here","tags":["x","y"]} errors: 0
+ValueExpected line 3 column 21
+PropertyNameExpected line 4 column 1
+ValueExpected line 4 column 1</pre>
+            </div>
+            <p>As with <code>JSON.parse</code>, each position is the bracket after a trailing comma: line 3 column 21 is the <code>]</code> after <code>"y",</code>, and line 4 column 1 is the final <code>}</code>. The string on line 2 is left alone.</p>
+            <p>Python's <code>json</code> module has no option for trailing commas. The <code>json5</code> package from PyPI (0.17.3, on Python 3.13.18) does the same job:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre># strip_json5.py: pip install json5
 import json
-data = {"name": "Alice", "city": "NYC"}
-json_str = json.dumps(data, indent=2)</pre>
-            </div>
+import json5
 
-                <div style="background:var(--light-bg); border:1px solid var(--border-color); border-radius:8px; padding:1rem 1.5rem; margin:1.5rem 0; text-align:center;">
-                    <p style="margin:0 0 0.75rem;"><strong>Try it directly in your browser &mdash; free, no signup:</strong></p>
-                    <a href="../json-validator.html" class="btn btn-primary" style="display:inline-block;">Open JSON Validator &rarr;</a>
-                </div>
+with open("settings.json") as f:
+    data = json5.load(f)
+print(json.dumps(data))</pre>
+            </div>
+            <div class="code-block">
+<pre>{"note": "use [a, b,] here", "tags": ["x", "y"]}</pre>
+            </div>
+            <p>Some answers suggest <code>ast.literal_eval</code> instead, because a Python dict literal may end with a comma. It works until the JSON has <code>true</code>, <code>false</code> or <code>null</code>, which are not Python literals:</p>
+            <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre># literal_eval_trap.py
+import ast
+
+print(ast.literal_eval('{"a": 1,}'))
+try:
+    ast.literal_eval('{"ok": true, "v": null,}')
+except ValueError as e:
+    print("ValueError:", str(e).split(":")[0])</pre>
+            </div>
+            <div class="code-block">
+<pre>{'a': 1}
+ValueError: malformed node or string on line 1</pre>
+            </div>
+            <p>For a single file, the quicker route is to paste it into the <a href="../json-validator.html">JSON Validator</a>, which reports the line and column. Delete the comma, then run it again to find the next one.</p>
+
+            <h2>Debugging checklist</h2>
+            <ul style="list-style:none;padding-left:0;">
+                <li>&#10003; Go to the reported line and column. If you see a <code>}</code> or <code>]</code>, the comma is just before it, maybe on the line above</li>
+                <li>&#10003; Python 3.13+ (<code>Illegal trailing comma</code>): the position is the comma itself</li>
+                <li>&#10003; <code>Expected double-quoted property name</code>: an object. <code>Unexpected token ']'</code>: an array</li>
+                <li>&#10003; Python 3.12 or older with <code>Expecting property name</code>: also check for single-quoted or unquoted keys</li>
+                <li>&#10003; npm <code>EJSONPARSE</code>: fix <code>package.json</code>, often after the last entry in <code>"scripts"</code> or <code>"dependencies"</code></li>
+                <li>&#10003; Many commas to remove: re-parse with json5 or jsonc-parser, never a regex</li>
+                <li>&#10003; Generated by your own code: serialize with <code>JSON.stringify</code> / <code>json.dumps</code> instead of joining strings</li>
+            </ul>
+
             <section class="faq-section">
                 <h2>Frequently Asked Questions</h2>
                 <details>
-                    <summary>Why does JSON not allow trailing commas?</summary>
-                    <p>JSON follows RFC 8259, which was designed to be simple and unambiguous to parse across all programming languages. The spec explicitly forbids trailing commas to keep parsers simple. JavaScript ES5+ allows trailing commas as a developer convenience, but JSON is a data format &mdash; not JavaScript &mdash; and was intentionally kept more strict.</p>
+                    <summary>What error does a trailing comma cause in Python?</summary>
+                    <p>From Python 3.13 the json module names it: 'Illegal trailing comma before end of object' or 'Illegal trailing comma before end of array', and the line and column point at the comma itself. Python 3.12 and earlier report 'Expecting property name enclosed in double quotes' for an object and 'Expecting value' for an array, pointing at the closing bracket. Both were checked on Python 3.12.13, 3.13.0 and 3.13.18.</p>
                 </details>
                 <details>
-                    <summary>What error message does a trailing comma produce?</summary>
-                    <p>Different parsers report it differently. Node.js and modern browsers show <code>SyntaxError: Unexpected token }</code> or <code>SyntaxError: Expected double-quoted property name in JSON</code>. Python shows <code>json.decoder.JSONDecodeError: Expecting property name enclosed in double quotes</code>. All point to the character just after the trailing comma.</p>
+                    <summary>What does JSON.parse say about a trailing comma?</summary>
+                    <p>In Node.js 22.24.0 and Chromium 159 a trailing comma in an object gives 'Expected double-quoted property name in JSON at position 8 (line 1 column 9)' for {"a": 1,}, and a trailing comma in an array gives Unexpected token ']', "[1, 2,]" is not valid JSON. Node.js 18 and earlier say 'Unexpected token } in JSON at position 8' instead.</p>
                 </details>
                 <details>
-                    <summary>Is there a JSON format that allows trailing commas?</summary>
-                    <p>JSON5 is a superset of JSON that allows trailing commas, single-quoted strings, and comments. VS Code uses JSONC (JSON with Comments) for its settings files. However, these formats require their own parsers and are not compatible with standard <code>JSON.parse()</code> or most API clients.</p>
+                    <summary>Why does the error point at the line after the comma?</summary>
+                    <p>The comma itself is legal until the parser sees what follows it. After a comma inside an object it needs another key, so it fails on the closing brace, which is often on the next line. Look one token back from the reported position. Python 3.13 is the exception: it reports the position of the comma.</p>
+                </details>
+                <details>
+                    <summary>Can JSON.parse accept trailing commas?</summary>
+                    <p>No. JSON.parse has no option for it, and neither does Python's json module. Parse the text with a parser that allows them, such as json5 or Microsoft's jsonc-parser with allowTrailingComma, then write it back out with JSON.stringify. Avoid a regex: it also changes commas inside string values.</p>
+                </details>
+                <details>
+                    <summary>Does tsconfig.json allow trailing commas?</summary>
+                    <p>Yes. TypeScript reads tsconfig.json with its own lenient parser, and tsc 7.1.2 compiled a project whose tsconfig.json had trailing commas with exit code 0. package.json does not: npm stops with 'npm error code EJSONPARSE' and the note 'package.json must be actual JSON, not just JavaScript.'</p>
                 </details>
             </section>
-            <section class="related-tools">
-            <h2>Related Tools</h2>
-            <ul>
-                                <li><a href="../json-validator.html">JSON Validator</a></li>
-                <li><a href="../formatter.html">JSON Formatter</a></li>
-            </ul>
-        </section>
-        <section class="related-articles">
-            <h2>Related Articles</h2>
-            <ul>
-                <li><a href="10-json-errors.html">10 JSON Errors I See Every Week</a></li>
-                <li><a href="common-json-errors.html">Common JSON Errors and How to Fix Them</a></li>
-                <li><a href="json-stringify-indent.html">JSON.stringify Indent &ndash; Formatting Options Explained</a></li>
-            </ul>
-        </section>
 
+            <h2>References</h2>
+            <ul>
+                <li><a href="https://rfc-editor.org/rfc/rfc8259.html#section-4" target="_blank" rel="noopener">RFC 8259 section 4: Objects</a> (IETF)</li>
+                <li><a href="https://github.com/python/cpython/blob/v3.13.0/Lib/json/decoder.py" target="_blank" rel="noopener">Lib/json/decoder.py at v3.13.0: the "Illegal trailing comma" messages</a> (CPython source)</li>
+                <li><a href="https://spec.json5.org/" target="_blank" rel="noopener">The JSON5 Data Interchange Format</a> (JSON5 specification)</li>
+            </ul>
+
+            <div class="tool-cta">
+                <h3>Find the comma</h3>
+                <p>Paste your JSON to see the line and column of the first error. Nothing you paste leaves your browser.</p>
+                <div style="display:flex;gap:0.5rem;flex-wrap:wrap;justify-content:center;">
+                    <a href="../json-validator.html" class="btn btn-primary">JSON Validator</a>
+                    <a href="../formatter.html" class="btn">JSON Formatter</a>
+                    <a href="../errors.html" class="btn">All Error References</a>
+                </div>
+            </div>
+
+            <section class="related-tools">
+                <h2>Related Tools</h2>
+                <ul>
+                    <li><a href="../json-validator.html">JSON Validator</a></li>
+                    <li><a href="../formatter.html">JSON Formatter</a></li>
+                </ul>
+            </section>
+            <section class="related-articles">
+                <h2>Related Articles</h2>
+                <ul>
+                    <li><a href="common-json-errors.html">Common JSON Errors and How to Fix Them</a></li>
+                    <li><a href="json-missing-comma.html">JSON Missing Comma Error</a></li>
+                    <li><a href="json-comments-not-allowed.html">JSON Does Not Allow Comments</a></li>
+                    <li><a href="../errors/expecting-property-name-double-quotes.html">JSONDecodeError: Expecting property name enclosed in double quotes</a></li>
+                    <li><a href="../errors/jsondecodeerror-expecting-value.html">JSONDecodeError: Expecting value</a></li>
+                    <li><a href="10-json-errors.html">10 JSON Errors I See Every Week</a></li>
+                </ul>
+            </section>
 
             <div class="author-bio">
                 <strong>About the author</strong>
@@ -250,4 +449,3 @@ json_str = json.dumps(data, indent=2)</pre>
     </script>
 </body>
 </html>
-
