@@ -43,7 +43,7 @@
       "image": "https://jsondevtools.org/og-image.png",
       "author": { "@type": "Person", "name": "Pasindu Ishan", "url": "https://jsondevtools.org/about.html" },
       "datePublished": "2026-05-04",
-      "dateModified": "2026-12-01",
+      "dateModified": "2026-12-17",
       "publisher": { "@type": "Organization", "name": "JSON Dev Tools", "url": "https://jsondevtools.org/" }
     }
     </script>
@@ -57,7 +57,7 @@
           "name": "What does 'Unexpected token < in JSON at position 0' mean?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "The text you parsed starts with <, which no JSON value can start with, so it is almost certainly an HTML page such as a 404 or 500 error page, a login page or your app's index.html. Node.js 18 and earlier word it this way; Node.js 20 and current Chrome say Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON. Fix the request or the server, not the parsing code."
+            "text": "The text you parsed starts with <, which no JSON value can start with, so it is almost certainly an HTML page such as a 404 or 500 error page, a login page or your app's index.html. Node.js 18 and earlier word it this way; Node.js 19 and later, and current Chrome, say Unexpected token '<', \"<!DOCTYPE \"... is not valid JSON. Fix the request or the server, not the parsing code."
           }
         },
         {
@@ -65,7 +65,7 @@
           "name": "Why did the error message change to 'is not valid JSON'?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "V8 rewrote its JSON.parse error templates. The V8 10.2 source in Node.js 18 uses \"Unexpected token % in JSON at position %\", and the V8 11.3 source in Node.js 20.0.0 replaces it with messages that quote the start of the input, such as \"Unexpected token '%', \"%\"... is not valid JSON\". Both describe the same failure."
+            "text": "V8 rewrote its JSON.parse error templates. The V8 10.2 source in Node.js 18 uses \"Unexpected token % in JSON at position %\", and V8 10.7 in Node.js 19.0.0 already replaces it with messages that quote the start of the input, such as \"Unexpected token '%', \"%\"... is not valid JSON\". Both describe the same failure."
           }
         },
         {
@@ -131,7 +131,7 @@
                     <li>You parsed an <strong>HTML page</strong>, not JSON. The <code>&lt;</code> is the first character of <code>&lt;!DOCTYPE html&gt;</code>. Your parsing code is fine; find out why the server sent HTML.</li>
                     <li>Don't rely on <code>res.ok</code>. A Vite dev server with no <code>/api</code> proxy, or a followed redirect to a login page, returns HTML with <strong>status 200</strong>. <a href="#spa-fallback">Fix 2</a>, <a href="#login-redirect">Fix 4</a>.</li>
                     <li>Read the quoted snippet in the message: it is the start of what you received. A different first character (<code>'I'</code>, <code>'N'</code>, <code>'o'</code>) points at a different cause. <a href="#decode">Decode table</a>.</li>
-                    <li><code>in JSON at position 0</code> is the same error from Node.js 18 and earlier. Node 20 changed the wording.</li>
+                    <li><code>in JSON at position 0</code> is the same error from Node.js 18 and earlier. Node.js 19 changed the wording.</li>
                 </ul>
             </div>
 
@@ -139,7 +139,7 @@
             <p>The wording depends on the JavaScript engine version. Both V8 forms below appear in search results and Stack Overflow questions; they describe the same failure:</p>
             <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre># Node.js 20+ and current Chrome (V8 11.3+), captured on Node.js 22.23.5 and Chromium 158
+<pre># Node.js 19+ and current Chrome, captured on Node.js 22.23.5 and Chromium 158
 SyntaxError: Unexpected token '&lt;', "&lt;!DOCTYPE "... is not valid JSON
 
 # same, when the page starts with a lowercase doctype (Vite's index.html does)
@@ -161,7 +161,7 @@ SyntaxError: JSON.parse: unexpected character</pre>
                 <li><strong>A leading <code>...</code></strong>, as in <code>...", "next": undefined}"</code>, means the bad character was deep inside a long document. That is a malformed-JSON problem, not an HTML problem.</li>
                 <li><strong><code>at position 0</code></strong> in the older wording means the very first character was rejected. Position 0 plus token <code>&lt;</code> is the HTML case.</li>
             </ul>
-            <p>V8 builds that wording from fixed templates. The templates in the source Node.js ships are the primary evidence for the version split: Node 18.20.4 (V8 10.2) has <code>"Unexpected token % in JSON at position %"</code>, and Node 20.0.0 (V8 11.3) replaces it with <code>"Unexpected token '%', \"%\"... is not valid JSON"</code> and its variants.</p>
+            <p>V8 builds that wording from fixed templates. The templates in the official Node.js release binaries are the primary evidence for the version split: the first and last Node.js 18 releases (18.0.0 on V8 10.1, 18.20.8 on V8 10.2) both have <code>"Unexpected token % in JSON at position %"</code>, and Node.js 19.0.0 (V8 10.7) already replaces it with <code>"Unexpected token '%', \"%\"... is not valid JSON"</code> and its variants. The change landed in V8 after 10.2 and no later than 10.7, so this page does not name a first Chrome version.</p>
 
             <h2 id="decode">Decode the first character</h2>
             <p>The same message shape covers more than HTML. This is <code>JSON.parse()</code> on Node.js 22.23.5; Chromium 158 printed identical messages:</p>
@@ -332,11 +332,11 @@ json.loads("&lt;!DOCTYPE html&gt;&lt;html&gt;")
                 <h2>Frequently Asked Questions</h2>
                 <details>
                     <summary>What does 'Unexpected token &lt; in JSON at position 0' mean?</summary>
-                    <p>The text you parsed starts with &lt;, which no JSON value can start with, so it is almost certainly an HTML page such as a 404 or 500 error page, a login page or your app's index.html. Node.js 18 and earlier word it this way; Node.js 20 and current Chrome say Unexpected token '&lt;', "&lt;!DOCTYPE "... is not valid JSON. Fix the request or the server, not the parsing code.</p>
+                    <p>The text you parsed starts with &lt;, which no JSON value can start with, so it is almost certainly an HTML page such as a 404 or 500 error page, a login page or your app's index.html. Node.js 18 and earlier word it this way; Node.js 19 and later, and current Chrome, say Unexpected token '&lt;', "&lt;!DOCTYPE "... is not valid JSON. Fix the request or the server, not the parsing code.</p>
                 </details>
                 <details>
                     <summary>Why did the error message change to 'is not valid JSON'?</summary>
-                    <p>V8 rewrote its JSON.parse error templates. The V8 10.2 source in Node.js 18 uses "Unexpected token % in JSON at position %", and the V8 11.3 source in Node.js 20.0.0 replaces it with messages that quote the start of the input, such as "Unexpected token '%', "%"... is not valid JSON". Both describe the same failure.</p>
+                    <p>V8 rewrote its JSON.parse error templates. The V8 10.2 source in Node.js 18 uses "Unexpected token % in JSON at position %", and V8 10.7 in Node.js 19.0.0 already replaces it with messages that quote the start of the input, such as "Unexpected token '%', "%"... is not valid JSON". Both describe the same failure.</p>
                 </details>
                 <details>
                     <summary>Why is res.ok true when I get this error?</summary>

@@ -43,7 +43,7 @@
       "image": "https://jsondevtools.org/og-image.png",
       "author": { "@type": "Person", "name": "Pasindu Ishan", "url": "https://jsondevtools.org/about.html" },
       "datePublished": "2026-05-14",
-      "dateModified": "2026-12-14",
+      "dateModified": "2026-12-17",
       "publisher": { "@type": "Organization", "name": "JSON Dev Tools", "url": "https://jsondevtools.org/" }
     }
     </script>
@@ -60,7 +60,7 @@
         {
           "@type": "Question",
           "name": "Why does my error say \"[object Object]\" is not valid JSON instead?",
-          "acceptedAnswer": { "@type": "Answer", "text": "It is the same error in a newer engine. Node.js 18 and earlier use the V8 template \"Unexpected token % in JSON at position %\". Node.js 20 and current Chrome quote the input instead, and V8 has a special case for four exact inputs, \"[object Object]\", \"undefined\", \"Infinity\" and \"NaN\", where it prints only the input and leaves out the token." }
+          "acceptedAnswer": { "@type": "Answer", "text": "It is the same error in a newer engine. Node.js 18 and earlier use the V8 template \"Unexpected token % in JSON at position %\". Node.js 19 and later, and current Chrome, quote the input instead, and V8 has a special case for four exact inputs, \"[object Object]\", \"undefined\", \"Infinity\" and \"NaN\", where it prints only the input and leaves out the token." }
         },
         {
           "@type": "Question",
@@ -126,7 +126,7 @@
             <p>The wording depends on the JavaScript engine version. All of these are the same mistake:</p>
             <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre># Node.js 20+ and current Chrome (V8 11.3+); captured on Node.js 22.23.5 and Chromium 158
+<pre># Node.js 19+ and current Chrome; captured on Node.js 22.23.5 and Chromium 158
 SyntaxError: "[object Object]" is not valid JSON
 SyntaxError: Unexpected token 'o', "[object Promise]" is not valid JSON
 SyntaxError: Unexpected token 'o', "[object Mes"... is not valid JSON
@@ -156,7 +156,7 @@ Node.js v22.23.5</pre>
                 <li><strong>The quoted part</strong> is the start of the input. V8 quotes the whole input if it is 20 characters or fewer. From 21 characters it quotes only the text around the error, up to 10 characters either side, and marks the cut with <code>...</code>, so <code>"[object MessageEvent]"</code> (21 characters) appears as <code>"[object Mes"...</code>.</li>
                 <li><strong>No token at all</strong> (<code>"[object Object]" is not valid JSON</code>) is a deliberate special case. V8's <code>IsSpecialString()</code> checks for four exact inputs, <code>"[object Object]"</code>, <code>"undefined"</code>, <code>"Infinity"</code> and <code>"NaN"</code>, and prints only the input for them. The source comment says these are the cases of <code>undefined</code>, <code>NaN</code>, <code>Infinity</code> and <code>{}</code> being passed to the parse method.</li>
             </ul>
-            <p>The version split comes from the V8 templates in the source Node.js ships. Node.js 18.20.4 (V8 10.2) has <a href="https://github.com/nodejs/node/blob/v18.20.4/deps/v8/src/common/message-template.h" target="_blank" rel="noopener"><code>"Unexpected token % in JSON at position %"</code></a>. Node.js 20.0.0 (V8 11.3) replaces it with the quoting templates and the special case. The Node.js 18 line above is built from that template; this page's captures were made on Node.js 22.23.5 and Chromium 158 only. Firefox words JSON errors differently (MDN lists its <code>JSON.parse: ...</code> messages), and neither Firefox nor Safari was tested here.</p>
+            <p>The version split comes from the V8 templates in the source Node.js ships. Node.js 18.20.4 (V8 10.2) has <a href="https://github.com/nodejs/node/blob/v18.20.4/deps/v8/src/common/message-template.h" target="_blank" rel="noopener"><code>"Unexpected token % in JSON at position %"</code></a>. The first and last Node.js 18 releases (18.0.0 on V8 10.1, 18.20.8 on V8 10.2) both have only the old template. Node.js 19.0.0 (V8 10.7) is the first major release with the new wording: its official release binary already contains the quoting templates and the <code>"%" is not valid JSON</code> template for the special case. The change landed in V8 after 10.2 and no later than 10.7, so this page does not name a first Chrome version. The Node.js 18 line above is built from that template; this page's captures were made on Node.js 22.23.5 and Chromium 158 only. Firefox words JSON errors differently (MDN lists its <code>JSON.parse: ...</code> messages), and neither Firefox nor Safari was tested here.</p>
 
             <h2 id="decode">Decode the [object X]</h2>
             <p>This script passes each kind of value to <code>JSON.parse</code> and prints what it became and what the parser said. It printed the same seven lines in Node.js 22.23.5 and in Chromium 158:</p>
@@ -437,7 +437,7 @@ json.loads(data)
                 </details>
                 <details>
                     <summary>Why does my error say "[object Object]" is not valid JSON instead?</summary>
-                    <p>It is the same error in a newer engine. Node.js 18 and earlier use the V8 template "Unexpected token % in JSON at position %". Node.js 20 and current Chrome quote the input instead, and V8 has a special case for four exact inputs, "[object Object]", "undefined", "Infinity" and "NaN", where it prints only the input and leaves out the token.</p>
+                    <p>It is the same error in a newer engine. Node.js 18 and earlier use the V8 template "Unexpected token % in JSON at position %". Node.js 19 and later, and current Chrome, quote the input instead, and V8 has a special case for four exact inputs, "[object Object]", "undefined", "Infinity" and "NaN", where it prints only the input and leaves out the token.</p>
                 </details>
                 <details>
                     <summary>Why do I get "[object Promise]" is not valid JSON?</summary>

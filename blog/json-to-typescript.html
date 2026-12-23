@@ -1,15 +1,14 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <link rel="icon" type="image/svg+xml" href="../favicon.svg">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="How to generate TypeScript interfaces from JSON automatically. Manual and automated methods, type inference rules, and handling null and optional fields.">
-    <meta name="keywords" content="json to typescript interface, generate typescript from json, json typescript converter, typescript interface from api response, json to typescript types">
+    <meta name="description" content="Generate TypeScript interfaces from JSON, then fix what generators get wrong: null vs optional, array items, root arrays, odd keys, big IDs. Real tsc 7.1 output.">
     <meta name="author" content="Pasindu Ishan">
     <link rel="canonical" href="https://jsondevtools.org/blog/json-to-typescript.html">
     <meta property="og:title" content="Generate TypeScript Interfaces from JSON Automatically">
-    <meta property="og:description" content="Learn how to convert JSON to TypeScript interfaces automatically. Covers type inference, null handling, optional fields, and nested objects &mdash; with a free online converter.">
+    <meta property="og:description" content="Generate interfaces from a JSON sample, then check the six cases generators get wrong. Every type checked with TypeScript 7.1.2 and every generator output pasted from a real run.">
     <meta property="og:url" content="https://jsondevtools.org/blog/json-to-typescript.html">
     <meta property="og:type" content="article">
     <meta name="twitter:card" content="summary_large_image">
@@ -39,11 +38,12 @@
       "@context": "https://schema.org",
       "@type": "Article",
       "headline": "Generate TypeScript Interfaces from JSON Automatically",
-      "description": "Learn how to convert JSON to TypeScript interfaces. Covers type inference, null handling, optional fields, and nested objects — with a free online converter.",
+      "description": "How JSON maps to TypeScript, and the cases a generator gets wrong from one sample: null vs optional fields, array items with different keys, nested name collisions, root arrays, keys that are not identifiers, large integer IDs. Checked with TypeScript 7.1.2, quicktype 26.0.0 and Node.js 22.23.5.",
+      "image": "https://jsondevtools.org/og-image.png",
       "author": { "@type": "Person", "name": "Pasindu Ishan", "url": "https://jsondevtools.org/about.html" },
       "publisher": { "@type": "Organization", "name": "JSON Dev Tools", "url": "https://jsondevtools.org/" },
       "datePublished": "2026-05-09",
-      "dateModified": "2026-05-24",
+      "dateModified": "2026-12-21",
       "url": "https://jsondevtools.org/blog/json-to-typescript.html"
     }
     </script>
@@ -55,22 +55,58 @@
         {
           "@type": "Question",
           "name": "How do I convert JSON to TypeScript interfaces?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Paste your JSON into a tool like the JSON to TypeScript converter at jsondevtools.org. It infers types for each key: string values become string, numbers become number, booleans become boolean, objects become nested interfaces, and arrays become typed arrays (e.g. string[]). The tool generates a ready-to-use interface you can copy into your project." }
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Paste a JSON sample into a generator such as the JSON to TypeScript tool or npx quicktype --lang ts --just-types. Objects become interfaces, strings, numbers and booleans become string, number and boolean, and arrays become T[]. Then review the output: the generator only saw one sample, so null fields, optional keys and array items need checking by hand."
+          }
         },
         {
           "@type": "Question",
-          "name": "How are null values handled when converting JSON to TypeScript?",
-          "acceptedAnswer": { "@type": "Answer", "text": "When a JSON field is null, the generator cannot determine the real type — it only knows the field can be null. Most tools output the field as null or unknown. A smarter approach marks the field as optional with a comment to refine it once you have non-null sample data. In TypeScript, a nullable string field should be typed as string | null." }
+          "name": "Should a null JSON field be optional (?) or | null in TypeScript?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "It depends on the API, not on the sample. If the key is always sent and its value can be null, use field: string | null. If the key is sometimes left out, use field?: string. If both happen, use field?: string | null. They are not interchangeable: with strict checks, ? adds undefined but not null, so nickname: null fails against nickname?: string with TS2322."
+          }
         },
         {
           "@type": "Question",
-          "name": "Does TypeScript support optional fields from JSON?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Yes. In TypeScript, a field that may be absent is marked with a question mark: fieldName?: string. This is distinct from a field that is present but null (fieldName: string | null). When generating interfaces from JSON, fields that are missing in some samples should be marked optional (?:) rather than required." }
+          "name": "Why does my generated interface miss fields that some array items have?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Some generators read only one item of an array. The converter on this site uses the last item it sees, so keys that appear only in earlier items are dropped. quicktype merges every item and marks keys missing from some items as optional. Either way, generate from a sample that contains several varied items."
+          }
         },
         {
           "@type": "Question",
-          "name": "Is a generated TypeScript interface production-ready?",
-          "acceptedAnswer": { "@type": "Answer", "text": "Generated interfaces are a starting point, not a final contract. They reflect the shape of your sample — if the sample is incomplete (missing fields, all nulls, partial data), the interface will be incomplete too. Always review generated types against your API documentation or OpenAPI spec, and add stricter types (enum, literal types, generics) where appropriate." }
+          "name": "Is response.json() type-safe if I annotate it with an interface?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "No. res.json() is typed as Promise<any>, so const user: User = await res.json() compiles whatever the server sends. The interface only checks your own code. Validate the data where it enters your program, with a type guard or a JSON Schema validator."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Should I use interface or type for JSON data?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Either works for object shapes. The TypeScript Playground recommends interfaces. The practical difference is that interfaces with the same name merge, while type aliases with the same name are a TS2300 duplicate identifier error. Use type for unions and for an array alias such as type BookList = Book[]."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How do I type a JSON array at the root?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Generate the item type, then add the array yourself. The converter on this site names the item RootItem, and quicktype names the item Root, so the response is RootItem[] or Root[]. Rename the item to something meaningful, for example type BookList = Book[]."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "How should I type large integer IDs from JSON?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "As string, and the API must send them as strings. A JavaScript number holds integers exactly only up to 9007199254740991, and JSON.parse rounds anything larger before your types are involved: 1866532145000123456 comes back as 1866532145000123400."
+          }
         }
       ]
     }
@@ -90,226 +126,589 @@
             </nav>
             <h1>Generate TypeScript Interfaces from JSON Automatically</h1>
             <div class="article-meta-author">By <a href="../about.html">Pasindu Ishan</a> &middot; Senior Software Engineer, Data Streaming</div>
-            <div class="article-meta">May 2026 &middot; 6 min read</div>
+            <div class="article-meta">Published May 2026 &middot; Updated December 2026 &middot; 11 min read</div>
         </div>
     </header>
 
     <main>
         <article class="blog-article">
 
+            <div style="background:var(--light-bg);border:1px solid var(--border-color);border-left:4px solid var(--primary-color);border-radius:8px;padding:1rem 1.5rem;margin:0 0 1.5rem;">
+                <p style="margin:0 0 0.5rem;"><strong>Quick answer</strong></p>
+                <ul style="margin:0;padding-left:1.25rem;">
+                    <li>Paste a JSON sample into a generator (the <a href="../json-to-typescript.html">JSON to TypeScript tool</a>, or <code>npx quicktype</code>) and copy the interfaces. Objects become interfaces, scalars become <code>string</code>/<code>number</code>/<code>boolean</code>, arrays become <code>T[]</code>.</li>
+                    <li>The output describes <em>one sample</em>. Fix every <code>field: null</code> by hand: <code>T | null</code> if the key is always sent, <code>field?: T</code> if the key can be missing. <a href="#null-vs-optional">Details</a>.</li>
+                    <li>Check arrays of objects, nested objects that share a key name, the root type of a top-level array, and keys like <code>"first-name"</code>. Generators differ on all four. <a href="#arrays-of-objects">Details</a>.</li>
+                    <li>Annotating <code>await res.json()</code> with your interface checks nothing at runtime: it is <code>any</code>. Validate at the boundary. <a href="#runtime">Details</a>.</li>
+                </ul>
+            </div>
 
             <section>
-                <p>TypeScript is now the default choice for new JavaScript projects &mdash; over 70% of JS developers use it as of 2026. But every time you add a new API endpoint or change a backend schema, you face the same chore: manually updating your TypeScript interfaces to match the JSON your API returns.</p>
-                <p>This guide covers how JSON maps to TypeScript, what to watch out for (null, optional fields, arrays), and how to automate the conversion so you never hand-write an interface from a JSON response again.</p>
+                <p>A JSON-to-TypeScript generator saves you typing an interface by hand, but it only sees the one response you paste. Most of the work is checking what that one sample could not tell it. This guide shows the mapping, then the cases that need a human, each with the generator output and the compiler's verdict.</p>
+                <p><strong>Tested with:</strong> TypeScript 7.1.2 (<code>tsc</code>), Node.js 22.23.5, quicktype 26.0.0, and the converter on this site as of 18 December 2026. Every output below is pasted from a run of the exact input printed beside it. The <code>tsc</code> commands pass no <code>--strict</code> flag because <code>strict</code> is on by default since TypeScript 6.0. On TypeScript 5.x, pass <code>--strict</code> yourself. The outputs were captured on 7.1.2 only, so wording on older versions may differ.</p>
 
                 <div style="background:var(--light-bg); border:1px solid var(--border-color); border-radius:8px; padding:1rem 1.5rem; margin:1.5rem 0; text-align:center;">
-                    <p style="margin:0 0 0.75rem;"><strong>Convert JSON to TypeScript interfaces instantly:</strong></p>
+                    <p style="margin:0 0 0.75rem;"><strong>Convert JSON to TypeScript interfaces in your browser:</strong></p>
                     <a href="../json-to-typescript.html" class="btn btn-primary" style="display:inline-block;">Open JSON to TypeScript &rarr;</a>
                 </div>
             </section>
 
             <section>
                 <h2>How JSON types map to TypeScript</h2>
-                <p>JSON has six value types. TypeScript has a direct equivalent for each:</p>
+                <p>JSON has six value types. Each has a direct TypeScript equivalent:</p>
                 <table>
-                    <thead><tr><th>JSON type</th><th>TypeScript type</th><th>Example</th></tr></thead>
+                    <thead><tr><th>JSON value</th><th>TypeScript type</th><th>What to check</th></tr></thead>
                     <tbody>
-                        <tr><td>String</td><td><code>string</code></td><td><code>"hello"</code></td></tr>
-                        <tr><td>Number</td><td><code>number</code></td><td><code>42</code>, <code>3.14</code></td></tr>
-                        <tr><td>Boolean</td><td><code>boolean</code></td><td><code>true</code></td></tr>
-                        <tr><td>Null</td><td><code>null</code></td><td><code>null</code></td></tr>
-                        <tr><td>Array</td><td><code>T[]</code></td><td><code>string[]</code>, <code>User[]</code></td></tr>
-                        <tr><td>Object</td><td><code>interface</code></td><td><code>interface User &#123; ... &#125;</code></td></tr>
+                        <tr><td><code>"hello"</code></td><td><code>string</code></td><td>Dates arrive as strings, not <code>Date</code></td></tr>
+                        <tr><td><code>42</code>, <code>3.14</code></td><td><code>number</code></td><td>Integers past 2<sup>53</sup> lose precision</td></tr>
+                        <tr><td><code>true</code></td><td><code>boolean</code></td><td>&mdash;</td></tr>
+                        <tr><td><code>null</code></td><td><code>null</code></td><td>Almost never the real type</td></tr>
+                        <tr><td><code>[...]</code></td><td><code>T[]</code></td><td>Empty, mixed, or objects with different keys</td></tr>
+                        <tr><td><code>{...}</code></td><td>a named <code>interface</code></td><td>Name collisions, keys that need quotes</td></tr>
                     </tbody>
                 </table>
-                <p>A simple JSON object maps directly to a TypeScript interface:</p>
+                <p>Here is a typical API response, <code>user.json</code>:</p>
                 <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre><code>// JSON
-{
-  "id": 1,
+<pre><code>{
+  "id": 1042,
   "name": "Alice",
   "email": "alice@example.com",
-  "active": true
-}
-
-// Generated TypeScript
-interface Root {
+  "active": true,
+  "middleName": null,
+  "address": { "city": "London", "country": "UK" },
+  "roles": ["admin", "editor"]
+}</code></pre>
+                </div>
+                <p>The converter on this site turns it into:</p>
+                <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>interface Root {
   id: number;
   name: string;
   email: string;
   active: boolean;
-}</code></pre>
-            </div>
-            </section>
-
-            <section>
-                <h2>Nested objects become nested interfaces</h2>
-                <p>When a JSON value is itself an object, it becomes a named interface derived from the key name:</p>
-                <div class="code-block">
-                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre><code>// JSON
-{
-  "user": {
-    "id": 42,
-    "address": {
-      "city": "London",
-      "country": "UK"
-    }
-  }
-}
-
-// Generated TypeScript
-interface Root {
-  user: User;
-}
-
-interface User {
-  id: number;
+  middleName: null;
   address: Address;
+  roles: string[];
 }
 
 interface Address {
   city: string;
   country: string;
 }</code></pre>
-            </div>
-                <p>Interface names are derived from the key using PascalCase: <code>userAddress</code> &rarr; <code>UserAddress</code>, <code>api_response</code> &rarr; <code>ApiResponse</code>.</p>
+                </div>
+                <p>Every line is right for this sample. One line is wrong for the API: <code>middleName: null</code>.</p>
             </section>
 
             <section>
-                <h2>Arrays</h2>
-                <p>Arrays of a single type become <code>T[]</code>. Arrays of multiple types become a union array <code>(T | U)[]</code>:</p>
+                <h2 id="null-vs-optional">Null vs optional: three different contracts</h2>
+                <p>A generator that sees <code>null</code> can only write <code>null</code>. The next user who has a middle name breaks the type:</p>
                 <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre><code>// JSON
-{ "tags": ["admin", "editor"], "scores": [1, 2.5, 3] }
-
-// TypeScript
+<pre><code>// nulltype.ts
 interface Root {
-  tags: string[];
-  scores: number[];
-}</code></pre>
-            </div>
-                <p>Arrays of objects generate a named interface for the item type:</p>
-                <div class="code-block">
-                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre><code>// JSON
-{ "books": [{ "title": "Dune", "pages": 412 }] }
-
-// TypeScript
-interface Root {
-  books: Book[];
-}
-
-interface Book {
-  title: string;
-  pages: number;
-}</code></pre>
-            </div>
-            </section>
-
-            <section>
-                <h2>The null problem</h2>
-                <p><code>null</code> is where auto-generated interfaces need human review. A field typed as <code>null</code> from a single API response might actually be <code>string | null</code> at runtime &mdash; the response just happened to have a null value when you sampled it.</p>
-                <div class="code-block">
-                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre><code>// JSON response (field happens to be null)
-{ "middleName": null }
-
-// Auto-generated (correct but incomplete)
-interface Root {
+  id: number;
   middleName: null;
 }
 
-// What it probably should be
-interface Root {
-  middleName: string | null;
-  // or:
-  middleName?: string;
-}</code></pre>
-            </div>
-                <p><strong>Rule of thumb:</strong> after generating interfaces, review every <code>null</code> field and decide whether it should be <code>T | null</code>, <code>T | undefined</code>, or optional (<code>?</code>).</p>
-            </section>
-
-            <section>
-                <h2>Optional fields</h2>
-                <p>If an API response sometimes includes a field and sometimes omits it, the field should be optional in your interface:</p>
+const next: Root = { id: 1043, middleName: "James" };</code></pre>
+                </div>
                 <div class="code-block">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre><code>interface User {
-  id: number;
-  name: string;
-  avatar?: string;    // may be absent
-  bio?: string | null; // may be absent or null
-}</code></pre>
-            </div>
-                <p>Auto-generators working from a single response cannot detect optional fields &mdash; they only see what is present. For accurate optional detection, run the generator against multiple API responses and merge the results, or consult the API schema (OpenAPI / JSON Schema).</p>
-            </section>
-
-            <section>
-                <h2>Using generated interfaces</h2>
-                <p>Once generated, paste the interfaces into a <code>.d.ts</code> or <code>.ts</code> file in your project. You can then use them for type assertions and function signatures:</p>
-                <div class="code-block">
-                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre><code>// api.ts
-const response = await fetch('/api/users/42');
-const user: User = await response.json(); // type-safe from here
-console.log(user.name);  // IDE autocomplete works</code></pre>
-            </div>
-                <p>Or use the <code>satisfies</code> operator (TypeScript 4.9+) for safer object literals:</p>
-                <div class="code-block">
-                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre><code>const user = {
-  id: 42,
-  name: "Alice",
-} satisfies User;</code></pre>
-            </div>
-            </section>
-
-            <section>
-                <h2>When to use generated interfaces vs JSON Schema</h2>
+<pre><code>$ npx tsc --noEmit nulltype.ts
+nulltype.ts(7,32): error TS2322: Type 'string' is not assignable to type 'null'.</code></pre>
+                </div>
+                <p>That is <a href="../errors/ts2322-type-not-assignable.html">TS2322, "Type 'X' is not assignable to type 'Y'"</a>, the error a generated <code>null</code> type produces as soon as real data varies. The fix depends on what the API actually does, which the sample cannot tell you:</p>
                 <table>
-                    <thead><tr><th></th><th>Generated interface</th><th>JSON Schema / OpenAPI</th></tr></thead>
+                    <thead><tr><th>API behaviour</th><th>TypeScript</th></tr></thead>
                     <tbody>
-                        <tr><td>Speed</td><td>Instant &mdash; paste JSON, copy types</td><td>Requires schema authoring</td></tr>
-                        <tr><td>Accuracy</td><td>Based on one sample &mdash; may miss optional fields</td><td>Authoritative &mdash; reflects all valid states</td></tr>
-                        <tr><td>Runtime validation</td><td>Not included (compile-time only)</td><td>Yes &mdash; can validate at runtime with AJV etc.</td></tr>
-                        <tr><td>Best for</td><td>Rapid prototyping, known stable APIs</td><td>Production APIs, public contracts</td></tr>
+                        <tr><td>Key always sent; value may be <code>null</code></td><td><code>middleName: string | null;</code></td></tr>
+                        <tr><td>Key sometimes left out</td><td><code>nickname?: string;</code></td></tr>
+                        <tr><td>Key sometimes left out, sometimes <code>null</code></td><td><code>nickname?: string | null;</code></td></tr>
                     </tbody>
                 </table>
+                <p>The first two are not interchangeable. This file uses both and gets one error for each mix-up:</p>
+                <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>// nullopt.ts
+interface User {
+  id: number;
+  middleName: string | null; // key always present, value may be null
+  nickname?: string;         // key may be missing
+}
+
+const a: User = { id: 1, middleName: null };                 // OK
+const b: User = { id: 2 };                                   // error: middleName missing
+const c: User = { id: 3, middleName: "J", nickname: null };  // error: null is not string</code></pre>
+                </div>
+                <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>$ npx tsc --noEmit nullopt.ts
+nullopt.ts(9,7): error TS2741: Property 'middleName' is missing in type '{ id: number; }' but required in type 'User'.
+nullopt.ts(10,43): error TS2322: Type 'null' is not assignable to type 'string | undefined'.</code></pre>
+                </div>
+                <p>The first error is TS2741, the one-property form of <a href="../errors/ts2739-type-missing-properties.html">TS2739 "missing properties"</a>: a <code>string | null</code> key must be present. The second shows that <code>?</code> adds <code>undefined</code>, not <code>null</code>, so an optional field still rejects an explicit <code>null</code>. Some guides tell you to turn every <code>null</code> into <code>?</code>. That type then rejects the very response you generated it from.</p>
+                <p>Why the difference matters in JSON specifically: <code>JSON.stringify</code> drops keys whose value is <code>undefined</code>, so a server written in JavaScript often omits a key rather than sending <code>null</code>. <a href="json-null-vs-undefined.html">JSON null vs undefined</a> shows exactly which values get dropped.</p>
+
+                <h3>exactOptionalPropertyTypes</h3>
+                <p>By default, <code>nickname?: string</code> also accepts an explicit <code>undefined</code>. The <code>exactOptionalPropertyTypes</code> flag (added in TypeScript 4.4, off by default and not part of <code>strict</code>) makes <code>?</code> mean "absent" only:</p>
+                <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>// exact.ts
+interface User {
+  id: number;
+  nickname?: string;
+}
+
+const u: User = { id: 1, nickname: undefined };</code></pre>
+                </div>
+                <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>$ npx tsc --noEmit exact.ts
+# (no output: exit code 0)
+
+$ npx tsc --noEmit --exactOptionalPropertyTypes exact.ts
+exact.ts(7,7): error TS2375: Type '{ id: number; nickname: undefined; }' is not assignable to type 'User' with 'exactOptionalPropertyTypes: true'. Consider adding 'undefined' to the types of the target's properties.
+  Types of property 'nickname' are incompatible.
+    Type 'undefined' is not assignable to type 'string'.</code></pre>
+                </div>
+                <p>Turn it on if your code builds objects that are later serialized: it stops a key from looking "present" in TypeScript while vanishing from the JSON.</p>
             </section>
 
             <section>
-                        <section class="faq-section">
-            <h2>Frequently Asked Questions</h2>
+                <h2 id="arrays-of-objects">Arrays of objects whose items have different keys</h2>
+                <p>Real list endpoints rarely send identical items. Optional fields only show up on some of them, as in <code>users.json</code>:</p>
+                <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>{
+  "users": [
+    { "id": 1, "name": "Alice", "nickname": "al" },
+    { "id": 2, "name": "Bob", "deletedAt": "2026-11-02T09:15:00Z" }
+  ]
+}</code></pre>
+                </div>
+                <p>Generators handle this in very different ways. The converter on this site builds the item interface from the <strong>last</strong> item it sees, so <code>nickname</code> disappears and <code>deletedAt</code> looks required:</p>
+                <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>interface Root {
+  users: User[];
+}
 
+interface User {
+  id: number;
+  name: string;
+  deletedAt: string;
+}</code></pre>
+                </div>
+                <p>quicktype merges every item and marks keys that are missing from some items as optional:</p>
+                <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>$ npx quicktype --lang ts --just-types --top-level Root users.json
+export interface Root {
+    users: User[];
+}
+
+export interface User {
+    id:         number;
+    name:       string;
+    nickname?:  string;
+    deletedAt?: Date;
+}</code></pre>
+                </div>
+                <p>The merge is right, but look at <code>deletedAt?: Date</code>. quicktype saw an ISO 8601 string and typed it as <code>Date</code>. <code>JSON.parse</code> and <code>res.json()</code> never create <code>Date</code> objects, so at runtime the value is a string and <code>user.deletedAt.getTime()</code> throws. Pass <code>--no-date-times</code> to keep it honest:</p>
+                <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>$ npx quicktype --lang ts --just-types --top-level Root --no-date-times users.json
+export interface Root {
+    users: User[];
+}
+
+export interface User {
+    id:         number;
+    name:       string;
+    nickname?:  string;
+    deletedAt?: string;
+}</code></pre>
+                </div>
+                <p>Convert date strings to <code>Date</code> yourself after parsing. <a href="json-date-format.html">JSON date format</a> covers which string formats are safe to parse. The general rule: the more varied your sample, the better any generator does. Put several real responses into one array and generate from that, the same approach as <a href="json-schema-from-multiple-samples.html">generating a JSON Schema from multiple samples</a>.</p>
+
+                <h3>Mixed-type and empty arrays</h3>
+                <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>{ "values": [1, "two", null, true], "empty": [] }</code></pre>
+                </div>
+                <p>Converter output:</p>
+                <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>interface Root {
+  values: (number | string | null | boolean)[];
+  empty: unknown[];
+}</code></pre>
+                </div>
+                <p>A mixed array becomes a union array, which is correct for this sample. If the positions have fixed meanings, a tuple type such as <code>[number, string]</code> describes it better. An empty array becomes <code>unknown[]</code>: the sample has no element to read. Replace it with the real element type before using it, or every access needs a type check first (see <a href="../errors/ts2571-object-is-of-type-unknown.html">TS2571: Object is of type 'unknown'</a>).</p>
+            </section>
+
+            <section>
+                <h2>Nested objects that share a key name</h2>
+                <p>Generators name a nested interface after its key. Two different objects under the same key name then compete for one name, as in <code>order.json</code>:</p>
+                <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>{
+  "billing": { "address": { "line1": "1 Main St", "zip": "02101" } },
+  "shipping": { "address": { "lat": 51.5, "lng": -0.12 } }
+}</code></pre>
+                </div>
+                <p>The converter on this site emits a single <code>Address</code> interface, and the shipping shape wins:</p>
+                <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>interface Root {
+  billing: Billing;
+  shipping: Shipping;
+}
+
+interface Shipping {
+  address: Address;
+}
+
+interface Billing {
+  address: Address;
+}
+
+interface Address {
+  lat: number;
+  lng: number;
+}</code></pre>
+                </div>
+                <p>Putting the original JSON back through that type shows the problem:</p>
+                <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>// collide.ts: the generated types plus the original data
+interface Root {
+  billing: Billing;
+  shipping: Shipping;
+}
+
+interface Shipping {
+  address: Address;
+}
+
+interface Billing {
+  address: Address;
+}
+
+interface Address {
+  lat: number;
+  lng: number;
+}
+
+const order: Root = {
+  billing: { address: { line1: "1 Main St", zip: "02101" } },
+  shipping: { address: { lat: 51.5, lng: -0.12 } },
+};</code></pre>
+                </div>
+                <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>$ npx tsc --noEmit collide.ts
+collide.ts(21,25): error TS2353: Object literal may only specify known properties, and 'line1' does not exist in type 'Address'.</code></pre>
+                </div>
+                <p>quicktype avoids the clash by prefixing the parent name:</p>
+                <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>$ npx quicktype --lang ts --just-types --top-level Root order.json
+export interface Root {
+    billing:  Billing;
+    shipping: Shipping;
+}
+
+export interface Billing {
+    address: BillingAddress;
+}
+
+export interface BillingAddress {
+    line1: string;
+    zip:   string;
+}
+
+export interface Shipping {
+    address: ShippingAddress;
+}
+
+export interface ShippingAddress {
+    lat: number;
+    lng: number;
+}</code></pre>
+                </div>
+                <p>Whatever tool you use, search the output for any interface name that appears under two different keys, and rename one of them by hand.</p>
+            </section>
+
+            <section>
+                <h2>A JSON array at the root</h2>
+                <p>Many endpoints return a bare array, <code>books.json</code>:</p>
+                <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>[
+  { "id": 1, "title": "Dune" },
+  { "id": 2, "title": "Emma" }
+]</code></pre>
+                </div>
+                <p>Neither generator gives you a type for the array itself. (Without <code>--just-types</code>, quicktype also emits a <code>Convert.toRoot(json: string): Root[]</code> helper, but no named array type.) The converter on this site names the item <code>RootItem</code>:</p>
+                <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>interface RootItem {
+  id: number;
+  title: string;
+}</code></pre>
+                </div>
+                <p>quicktype names the <em>item</em> <code>Root</code>:</p>
+                <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>$ npx quicktype --lang ts --just-types --top-level Root books.json
+export interface Root {
+    id:    number;
+    title: string;
+}</code></pre>
+                </div>
+                <p>So with quicktype the response is <code>Root[]</code>, not <code>Root</code>. Rename the item to something meaningful and add the array type yourself: <code>interface Book { id: number; title: string }</code> and <code>type BookList = Book[]</code>.</p>
+            </section>
+
+            <section>
+                <h2>Keys that are not valid identifiers</h2>
+                <p>JSON keys can be any string. TypeScript property names without quotes cannot contain hyphens or spaces, or start with a digit. Take <code>profile.json</code>:</p>
+                <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>{ "first-name": "Alice", "2fa": true, "user id": 7 }</code></pre>
+                </div>
+                <p>Converter output, which does not compile:</p>
+                <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>interface Root {
+  first-name: string;
+  2fa: boolean;
+  user id: number;
+}</code></pre>
+                </div>
+                <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>// keys.ts holds the converter output above
+$ npx tsc --noEmit keys.ts
+keys.ts(2,3): error TS1131: Property or signature expected.
+keys.ts(2,13): error TS1005: ';' expected.
+keys.ts(3,4): error TS1351: An identifier or keyword cannot immediately follow a numeric literal.
+keys.ts(4,3): error TS1434: Unexpected keyword or identifier.
+keys.ts(5,1): error TS1128: Declaration or statement expected.</code></pre>
+                </div>
+                <p>Five syntax errors for three keys. quicktype quotes them correctly:</p>
+                <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>$ npx quicktype --lang ts --just-types --top-level Root profile.json
+export interface Root {
+    "first-name": string;
+    "2fa":        boolean;
+    "user id":    number;
+}</code></pre>
+                </div>
+                <p>Read quoted keys with bracket notation: <code>profile["first-name"]</code>. If you control the API, camelCase keys save every consumer this step.</p>
+            </section>
+
+            <section>
+                <h2>Large integer IDs</h2>
+                <p>A generator types every JSON number as <code>number</code>, including 64-bit IDs:</p>
+                <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>{ "tweetId": 1866532145000123456 }</code></pre>
+                </div>
+                <p>Converter output:</p>
+                <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>interface Root {
+  tweetId: number;
+}</code></pre>
+                </div>
+                <p>The type compiles, but the value is already wrong by the time it reaches your code:</p>
+                <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>// bigint.ts
+interface Root {
+  tweetId: number;
+}
+
+const t: Root = JSON.parse('{ "tweetId": 1866532145000123456 }');
+console.log(t.tweetId, Number.isSafeInteger(t.tweetId));</code></pre>
+                </div>
+                <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>$ node bigint.ts
+1866532145000123400 false</code></pre>
+                </div>
+                <p>The last digits changed from <code>456</code> to <code>400</code>, because a JavaScript <code>number</code> holds integers exactly only up to <code>Number.MAX_SAFE_INTEGER</code> (9007199254740991). Changing the TypeScript type to <code>string</code> does not help: <code>JSON.parse</code> has already rounded it. The API has to send such IDs as strings, and then you type them as <code>string</code>. The reverse direction, sending a <code>BigInt</code>, fails loudly instead: see <a href="../errors/bigint-not-serializable.html">Do not know how to serialize a BigInt</a>.</p>
+            </section>
+
+            <section>
+                <h2>interface or type?</h2>
+                <p>For JSON object shapes, either works. The TypeScript Playground's own example recommends interfaces and explains the one difference that shows up in practice: "interfaces are open and type aliases are closed". Two interfaces with the same name merge, and two type aliases with the same name are an error:</p>
+                <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>// merge.ts
+interface User { id: number }
+interface User { name: string }
+const u: User = { id: 1, name: "Alice" };
+
+type Account = { id: number };
+type Account = { name: string };</code></pre>
+                </div>
+                <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>$ npx tsc --noEmit merge.ts
+merge.ts(6,6): error TS2300: Duplicate identifier 'Account'.
+merge.ts(7,6): error TS2300: Duplicate identifier 'Account'.</code></pre>
+                </div>
+                <p>The merged <code>User</code> has both fields and line 4 compiles. That openness has a catch with generated code. If you paste generated interfaces into a file (or the global scope) that already declares an interface with the same name, such as <code>User</code> or <code>Root</code>, TypeScript merges them instead of reporting a clash. The merge is silent unless the declarations conflict: one exported and the other not (<code>TS2395: Individual declarations in merged declaration 'User' must be all exported or all local.</code>, easy to hit because quicktype prints <code>export interface</code> and the converter on this site prints plain <code>interface</code>), or the same property declared with a different type or a different <code>?</code> (<code>TS2717: Subsequent property declarations must have the same type.</code> and <code>TS2687: All declarations of 'name' must have identical modifiers.</code>). Use <code>type</code> for unions (<code>type Id = string | number</code>) and for the array alias at the root.</p>
+            </section>
+
+            <section>
+                <h2 id="runtime">The type is not a runtime check</h2>
+                <p>This compiles without a single error:</p>
+                <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>// fetchany.ts
+interface User {
+  id: number;
+  name: string;
+}
+
+async function load(): Promise&lt;void&gt; {
+  const res = await fetch("https://api.example.com/users/1");
+  const data = await res.json();
+  const user: User = data;        // compiles: data is any
+  console.log(user.name.toUpperCase());
+}</code></pre>
+                </div>
+                <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>$ npx tsc --noEmit fetchany.ts
+# (no output: exit code 0)</code></pre>
+                </div>
+                <p><code>res.json()</code> is typed as <code>Promise&lt;any&gt;</code>, and <code>any</code> is assignable to everything, so the annotation is an unchecked promise. If the server sends <code>{"id": 1}</code>, <code>user.name.toUpperCase()</code> throws at runtime and the compiler never warned. Generated interfaces make this worse, not better, because they look authoritative.</p>
+                <p>Check the data where it enters your program. Without a library, a type guard is enough for small shapes:</p>
+                <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>// guard.ts
+interface User {
+  id: number;
+  name: string;
+  middleName: string | null;
+}
+
+function isUser(x: unknown): x is User {
+  if (typeof x !== "object" || x === null) return false;
+  const o = x as Record&lt;string, unknown&gt;;
+  return (
+    typeof o.id === "number" &amp;&amp;
+    typeof o.name === "string" &amp;&amp;
+    (typeof o.middleName === "string" || o.middleName === null)
+  );
+}
+
+const good: unknown = JSON.parse('{"id":1,"name":"Alice","middleName":null}');
+const bad: unknown = JSON.parse('{"id":"1","name":"Alice"}');
+console.log(isUser(good), isUser(bad));</code></pre>
+                </div>
+                <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>$ node guard.ts
+true false</code></pre>
+                </div>
+                <p>Node.js 22.23.5 runs the <code>.ts</code> file directly by stripping the types, and <code>tsc --noEmit guard.ts</code> passes. The second object fails because <code>id</code> is the string <code>"1"</code> and <code>middleName</code> is missing. For larger payloads, a schema validator does this for you: <a href="validate-json-schema.html">validate JSON against a schema</a> shows Ajv and Python's <code>jsonschema</code>.</p>
+
+                <h3>Use satisfies for fixtures and mocks</h3>
+                <p>For object literals you write yourself (test fixtures, mock responses), <code>satisfies</code> (TypeScript 4.9+) checks the literal against the generated type and keeps its precise type:</p>
+                <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>// satisfies.ts
+interface User {
+  id: number;
+  name: string;
+}
+
+const fixture = {
+  id: 42,
+  name: "Alice",
+  nmae: "typo",
+} satisfies User;</code></pre>
+                </div>
+                <div class="code-block">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>$ npx tsc --noEmit satisfies.ts
+satisfies.ts(10,3): error TS2353: Object literal may only specify known properties, and 'nmae' does not exist in type 'User'.</code></pre>
+                </div>
+            </section>
+
+            <section>
+                <h2>Checklist after generating</h2>
+                <ul style="list-style:none;padding-left:0;">
+                    <li>&#10003; Every <code>field: null</code> replaced with <code>T | null</code>, <code>field?: T</code> or both, based on the API, not the sample.</li>
+                    <li>&#10003; Arrays of objects generated from several items, with keys missing from some items marked <code>?</code>.</li>
+                    <li>&#10003; No <code>Date</code> types on fields that arrive as JSON strings.</li>
+                    <li>&#10003; No <code>unknown[]</code> left from an empty sample array.</li>
+                    <li>&#10003; No interface name reused for two different shapes.</li>
+                    <li>&#10003; A root array has an explicit <code>Item[]</code> type.</li>
+                    <li>&#10003; Keys with hyphens, spaces or leading digits are quoted.</li>
+                    <li>&#10003; 64-bit IDs arrive as strings and are typed <code>string</code>.</li>
+                    <li>&#10003; Data from <code>fetch</code> is validated once at the boundary, not just annotated.</li>
+                </ul>
+                <p>If you have an OpenAPI or JSON Schema document for the API, generate types from that instead of from a sample, with <code>json-schema-to-typescript</code> or <code>openapi-typescript</code>. A schema states which fields are optional and nullable, so most of this checklist disappears. <a href="json-schema-guide.html">The JSON Schema guide</a> explains <code>required</code> and nullable types.</p>
+            </section>
+
+            <section class="faq-section">
+                <h2>Frequently Asked Questions</h2>
                 <details>
-                    <summary>Should I use <code>interface</code> or <code>type</code> for JSON data?</summary>
-                    <p>Either works for simple cases. The TypeScript team's recommendation is to use <code>interface</code> when representing object shapes (which is what JSON objects are), and <code>type</code> for unions, intersections, and primitive aliases. Generated interfaces from JSON should use <code>interface</code>.</p>
+                    <summary>How do I convert JSON to TypeScript interfaces?</summary>
+                    <p>Paste a JSON sample into a generator such as the <a href="../json-to-typescript.html">JSON to TypeScript tool</a> or <code>npx quicktype --lang ts --just-types</code>. Objects become interfaces, strings, numbers and booleans become <code>string</code>, <code>number</code> and <code>boolean</code>, and arrays become <code>T[]</code>. Then review the output: the generator only saw one sample, so null fields, optional keys and array items need checking by hand.</p>
                 </details>
                 <details>
-                    <summary>How do I handle a JSON array as the root element?</summary>
-                    <p>If your API returns an array at the root level (e.g., <code>[{ "id": 1 }, { "id": 2 }]</code>), the generated type will be <code>Root[]</code>, where <code>Root</code> describes each item. Use it as <code>const data: Root[] = await response.json()</code>.</p>
+                    <summary>Should a null JSON field be optional (?) or | null in TypeScript?</summary>
+                    <p>It depends on the API, not on the sample. If the key is always sent and its value can be null, use <code>field: string | null</code>. If the key is sometimes left out, use <code>field?: string</code>. If both happen, use <code>field?: string | null</code>. They are not interchangeable: with strict checks, <code>?</code> adds <code>undefined</code> but not <code>null</code>, so <code>nickname: null</code> fails against <code>nickname?: string</code> with TS2322.</p>
                 </details>
                 <details>
-                    <summary>What is the difference between <code>string | null</code> and <code>string | undefined</code>?</summary>
-                    <p><code>null</code> is an explicit JSON value &mdash; it appears in the serialized response. <code>undefined</code> is a JavaScript concept for a missing value &mdash; it is not valid JSON and is stripped during serialization. For JSON API fields: use <code>string | null</code> when the API sends <code>null</code>, and use <code>string?</code> (optional) when the key may be absent entirely.</p>
+                    <summary>Why does my generated interface miss fields that some array items have?</summary>
+                    <p>Some generators read only one item of an array. The converter on this site uses the last item it sees, so keys that appear only in earlier items are dropped. quicktype merges every item and marks keys missing from some items as optional. Either way, generate from a sample that contains several varied items.</p>
                 </details>
                 <details>
-                    <summary>Can I use JSON Schema to generate TypeScript interfaces?</summary>
-                    <p>Yes. If you have an OpenAPI or JSON Schema definition, tools like <code>json-schema-to-typescript</code> and <code>openapi-typescript</code> generate accurate TypeScript types directly from the schema &mdash; including optional fields, enums, and union types. This is more reliable than generating from a single JSON sample for production code.</p>
+                    <summary>Is response.json() type-safe if I annotate it with an interface?</summary>
+                    <p>No. <code>res.json()</code> is typed as <code>Promise&lt;any&gt;</code>, so <code>const user: User = await res.json()</code> compiles whatever the server sends. The interface only checks your own code. Validate the data where it enters your program, with a type guard or a JSON Schema validator.</p>
+                </details>
+                <details>
+                    <summary>Should I use interface or type for JSON data?</summary>
+                    <p>Either works for object shapes. The TypeScript Playground recommends interfaces. The practical difference is that interfaces with the same name merge, while type aliases with the same name are a TS2300 duplicate identifier error. Use <code>type</code> for unions and for an array alias such as <code>type BookList = Book[]</code>.</p>
+                </details>
+                <details>
+                    <summary>How do I type a JSON array at the root?</summary>
+                    <p>Generate the item type, then add the array yourself. The converter on this site names the item <code>RootItem</code>, and quicktype names the item <code>Root</code>, so the response is <code>RootItem[]</code> or <code>Root[]</code>. Rename the item to something meaningful, for example <code>type BookList = Book[]</code>.</p>
+                </details>
+                <details>
+                    <summary>How should I type large integer IDs from JSON?</summary>
+                    <p>As <code>string</code>, and the API must send them as strings. A JavaScript number holds integers exactly only up to 9007199254740991, and <code>JSON.parse</code> rounds anything larger before your types are involved: 1866532145000123456 comes back as 1866532145000123400.</p>
                 </details>
             </section>
 
-            <div class="article-cta">
-                <p>Generate TypeScript interfaces from your JSON in seconds:</p>
-                <a href="../json-to-typescript.html" class="btn btn-primary">Open JSON to TypeScript &rarr;</a>
+            <h2>References</h2>
+            <ul>
+                <li><a href="https://www.typescriptlang.org/tsconfig/exactOptionalPropertyTypes.html" target="_blank" rel="noopener">TSConfig Option: exactOptionalPropertyTypes</a> (TypeScript TSConfig Reference)</li>
+                <li><a href="https://www.typescriptlang.org/play/typescript/language-extensions/types-vs-interfaces.ts.html" target="_blank" rel="noopener">Playground Example: Types vs Interfaces</a> (TypeScript)</li>
+                <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Response/json" target="_blank" rel="noopener">Response: json() method</a> (MDN Web Docs)</li>
+                <li><a href="https://devblogs.microsoft.com/typescript/announcing-typescript-4-9/" target="_blank" rel="noopener">Announcing TypeScript 4.9: the satisfies operator</a> (TypeScript team blog)</li>
+            </ul>
+
+            <div class="tool-cta">
+                <h3>Generate interfaces from your JSON</h3>
+                <p>Paste a response and copy the interfaces, then run the checklist above. Nothing you paste leaves your browser.</p>
+                <div style="display:flex;gap:0.5rem;flex-wrap:wrap;justify-content:center;">
+                    <a href="../json-to-typescript.html" class="btn btn-primary">JSON to TypeScript</a>
+                    <a href="../formatter.html" class="btn">JSON Formatter</a>
+                    <a href="../json-schema-validator.html" class="btn">JSON Schema Validator</a>
+                </div>
             </div>
-
-        
-        </section>
-
 
             <div class="author-bio">
                 <strong>About the author</strong>
@@ -320,16 +719,20 @@ console.log(user.name);  // IDE autocomplete works</code></pre>
         <section class="related-tools">
             <h2>Related Tools</h2>
             <ul>
-                                <li><a href="../json-to-typescript.html">JSON &#8594; TypeScript</a></li>
+                <li><a href="../json-to-typescript.html">JSON &#8594; TypeScript</a></li>
+                <li><a href="../json-schema-validator.html">JSON Schema Validator</a></li>
                 <li><a href="../formatter.html">JSON Formatter</a></li>
             </ul>
         </section>
         <section class="related-articles">
             <h2>Related Articles</h2>
             <ul>
+                <li><a href="json-null-vs-undefined.html">JSON null vs undefined</a></li>
+                <li><a href="json-schema-from-multiple-samples.html">Generate a JSON Schema From Multiple Samples</a></li>
+                <li><a href="json-date-format.html">JSON Date Format: ISO 8601, Timezones, and the Right Way to Store Dates</a></li>
+                <li><a href="validate-json-schema.html">How to Validate JSON Against a Schema</a></li>
+                <li><a href="../errors/ts2322-type-not-assignable.html">TS2322: Type 'X' is not assignable to type 'Y'</a></li>
                 <li><a href="jsonpath-guide.html">JSONPath Complete Guide &ndash; Query JSON Like XPath</a></li>
-                <li><a href="uuid-v4-vs-v7.html">UUID v4 vs UUID v7: Which Should You Use for Database Primary Keys?</a></li>
-                <li><a href="hash-guide.html">MD5 vs SHA-256: Which Hash Should You Use?</a></li>
             </ul>
         </section>
     </main>
