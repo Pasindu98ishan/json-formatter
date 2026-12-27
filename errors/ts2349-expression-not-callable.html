@@ -4,13 +4,13 @@
     <meta charset="UTF-8">
     <link rel="icon" type="image/svg+xml" href="../favicon.svg">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="error TS2349: This expression is not callable. Type 'X' has no call signatures. Fix: narrow a union with typeof, use fn?.() for optional callbacks, or fix the type.">
-    <meta name="keywords" content="This expression is not callable, TS2349, typescript not callable, Type has no call signatures, union type not callable, react optional callback">
+    <meta name="description" content="TS2349 This expression is not callable: read the indented line to find the cause. Real tsc 7.1.2 output for unions, hook arrays, a missing await and import * as.">
+    <meta name="keywords" content="This expression is not callable, TS2349, Not all constituents of type are callable, has no call signatures, Cannot invoke an expression whose type lacks a call signature">
     <meta name="author" content="Pasindu Ishan">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="https://jsondevtools.org/errors/ts2349-expression-not-callable.html">
     <meta property="og:title" content="error TS2349: This expression is not callable — How to Fix">
-    <meta property="og:description" content="error TS2349: This expression is not callable. Type 'X' has no call signatures. Fix: narrow a union with typeof, use fn?.() for optional callbacks, or fix the type.">
+    <meta property="og:description" content="TS2349 This expression is not callable: read the indented line to find the cause. Real tsc 7.1.2 output for unions, hook arrays, a missing await and import * as.">
     <meta property="og:url" content="https://jsondevtools.org/errors/ts2349-expression-not-callable.html">
     <meta property="og:type" content="article">
     <meta name="twitter:card" content="summary_large_image">
@@ -43,10 +43,10 @@
   "@context": "https://schema.org",
   "@type": "Article",
   "headline": "TS2349: This expression is not callable — Cause and Fix",
-  "description": "TypeScript raises TS2349 when you call a value that has no call signature for all of its possible types. This reference shows how to diagnose it and fix unions, non-function types, optional callbacks, overloads, and React handlers.",
+  "description": "TypeScript raises TS2349 when you call a value whose type has no call signature for every possible type. The indented line under the error names the cause. Real tsc 7.1.2 output for unions, custom hooks that return arrays, a missing await, namespace imports and unions of arrays, plus the lookalike errors that are not TS2349.",
   "author": { "@type": "Person", "name": "Pasindu Ishan", "url": "https://jsondevtools.org/about.html" },
   "datePublished": "2026-06-28",
-  "dateModified": "2026-08-16",
+  "dateModified": "2026-12-28",
   "image": "https://jsondevtools.org/og-image.png",
   "publisher": { "@type": "Organization", "name": "JSON Dev Tools", "url": "https://jsondevtools.org/" }
 }
@@ -58,42 +58,50 @@
   "mainEntity": [
     {
       "@type": "Question",
-      "name": "What does \"Type X has no call signatures\" mean?",
+      "name": "What does \"Not all constituents of type ... are callable\" mean?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "It means the value isn't a function type at all — you tried to call an object, number, or string. The companion message 'not all constituents ... are callable' means it's a union where only some members are functions. Both are TS2349 variants; the first means fix the value, the second means narrow."
+        "text": "The value's type is a union and at least one member of it is not a function. The third line names that member, for example \"Type 'number' has no call signatures.\" Narrow the union with typeof value === \"function\" before the call, or fix the code that produced the union."
       }
     },
     {
       "@type": "Question",
-      "name": "How do I call an optional callback safely?",
+      "name": "Why does the same code compile in one place and raise TS2349 in another?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Use optional call syntax: fn?.(). It calls fn only when it is not null/undefined and is a no-op otherwise. This is the cleanest fix for a callback typed (() => void) | undefined, such as an optional React prop onClick?."
+        "text": "Narrowing. let task: (() => void) | number = () => {}; task(); compiles, because the assignment narrows task to the function type for the code that follows. A parameter, a property or a value returned from another function with the same union type is not narrowed, so calling it raises TS2349."
       }
     },
     {
       "@type": "Question",
-      "name": "Why does narrowing with typeof fix it?",
+      "name": "Why does calling the setter from my custom React hook raise TS2349?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "On a union like (() => void) | number, TypeScript can't call it because number has no call signature. if (typeof fn === 'function') narrows the union to just the callable member inside the block, so the call is allowed and type-checked."
+        "text": "A hook that ends with return [value, setValue] returns an array, not a tuple. TypeScript infers one element type for every position, such as (boolean | ((value: boolean) => void))[], so the destructured setter might be a boolean. Write return [value, setValue] as const, or declare a tuple return type."
       }
     },
     {
       "@type": "Question",
-      "name": "Does this prevent the runtime 'x is not a function'?",
+      "name": "Why does import * as express from \"express\" give \"This expression is not callable\"?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "Yes. TS2349 is the compile-time guard against TypeError: x is not a function. Fixing it properly — narrowing or correcting the type rather than casting — stops that runtime crash from shipping."
+        "text": "A namespace import is always a module namespace object, never a function, so calling it fails at runtime with TypeError: express is not a function. TypeScript reports TS2349 when esModuleInterop is on, which is the default from TypeScript 6.0 and always on in 7.x. Use a default import: import express from \"express\"."
       }
     },
     {
       "@type": "Question",
-      "name": "Why does an overloaded function report not callable?",
+      "name": "Is \"Cannot invoke an expression whose type lacks a call signature\" the same error?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "If your arguments match none of the declared overload signatures, TypeScript reports the call as not callable / 'no overload matches this call'. Compare the argument count and types to each overload and pass values that fit one of them."
+        "text": "Yes. It is the TS2349 wording up to TypeScript 3.5 (checked on 3.5.3). From 3.6 (checked on 3.6.5) the same code prints \"This expression is not callable.\" with the reason on indented lines below. The causes and fixes are the same."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does calling an optional callback raise TS2349?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. Under strictNullChecks, calling a value that may be undefined raises TS2722 \"Cannot invoke an object which is possibly 'undefined'.\" A method on a possibly-null object raises TS18047, and arguments that fit no overload raise TS2769. The fix for an optional callback is the optional call fn?.()."
       }
     },
     {
@@ -101,7 +109,7 @@
       "name": "Is casting to any or Function a good fix?",
       "acceptedAnswer": {
         "@type": "Answer",
-        "text": "No — (fn as any)() or the Function type both disable argument and return-type checking, so a genuine 'not a function' bug survives to runtime. Narrow the union or give the value a proper callable type instead; cast only after you've verified at runtime that it's callable."
+        "text": "No. (fn as any)() and the Function type both turn off argument and return-type checking, so a real \"is not a function\" bug survives to runtime. Narrow the union, add the missing await, or fix the import or the return type instead. Cast only after a runtime check has proved the value is callable."
       }
     }
   ]
@@ -122,7 +130,7 @@
             </nav>
             <h1>TS2349: This expression is not callable</h1>
             <div class="article-meta-author">By <a href="../about.html">Pasindu Ishan</a> &middot; Senior Software Engineer, Data Streaming</div>
-            <div class="article-meta">Published June 2026 &middot; Updated August 2026 &middot; Error reference</div>
+            <div class="article-meta">Published June 2026 &middot; Updated December 2026 &middot; Error reference &middot; Verified on TypeScript 7.1.2</div>
         </div>
     </header>
 
@@ -131,142 +139,344 @@
 
             <div style="background:var(--light-bg);border:1px solid var(--border-color);border-left:4px solid var(--primary-color);border-radius:8px;padding:1rem 1.5rem;margin:0 0 1.5rem;">
                 <p style="margin:0;font-weight:600;">Quick answer</p>
-                <p style="margin:0.5rem 0 0;">You called a value (<code>value()</code>) whose type isn't callable for all its possibilities. Usually it's a <strong>union</strong> where only some members are functions &mdash; <strong>narrow</strong> with <code>typeof fn === 'function'</code> first. A <code>() =&gt; void | undefined</code> value? Use <code>fn?.()</code>. This is the compile-time guard against the runtime <em>x is not a function</em>.</p>
+                <ul style="margin:0.5rem 0 0;">
+                    <li><strong>Read the indented line under the error.</strong> It names the type that can't be called.</li>
+                    <li><code>Not all constituents of type '...' are callable</code>: a union. Narrow with <code>typeof x === "function"</code>, or if it came from a custom hook, return the array <code>as const</code>.</li>
+                    <li><code>Type 'Promise&lt;...&gt;' has no call signatures</code>: you forgot <code>await</code>. <code>Type 'typeof x'</code> after <code>import * as x</code>: use a default import.</li>
+                    <li>Calling a possibly-<code>undefined</code> callback is <strong>not</strong> TS2349. That is TS2722, fixed with <code>fn?.()</code>.</li>
+                </ul>
             </div>
 
             <h2>The exact error string</h2>
-            <div class="code-block">
+            <p>Save this as <code>app.ts</code> and compile it. The parameter can be a function or a number, and the body calls it without checking which:</p>
+            <div class="code-block" data-code="union" data-file="app.ts">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre><code>let fn: (() =&gt; void) | number = () =&gt; {};
-fn();
-// error TS2349: This expression is not callable.
-//   Not all constituents of type '(() =&gt; void) | number' are callable.
-//     Type 'number' has no call signatures.</code></pre>
-            </div>
-
-            <h2>How to diagnose it (read the bottom line)</h2>
-            <p>The last line of the error tells you the situation:</p>
-            <ul>
-                <li><code>Type 'X' has no call signatures</code> on the <strong>whole type</strong> &rarr; the value isn't a function &mdash; you likely meant a method call, or the variable holds the wrong value (Fix 3).</li>
-                <li><code>Not all constituents ... are callable</code> &rarr; it's a <strong>union</strong>; narrow to the function member (Fix 1).</li>
-                <li>the type includes <code>undefined</code> &rarr; an <strong>optional callback</strong>; optional-call it (Fix 2).</li>
-                <li><code>No overload matches this call</code> &rarr; arguments don't fit any <strong>overload</strong> (Fix 4).</li>
-            </ul>
-
-            <h2>Fix 1: narrow a union to the callable member</h2>
-            <div class="code-block">
-                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre><code>if (typeof fn === "function") {
-  fn();                          // ✅ narrowed to () =&gt; void
+<pre><code>function run(task: (() =&gt; void) | number) {
+  task();
 }</code></pre>
             </div>
+            <div class="code-block" data-out="union">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>$ npx tsc --noEmit --pretty false app.ts
+app.ts(2,3): error TS2349: This expression is not callable.
+  Not all constituents of type 'number | (() =&gt; void)' are callable.
+    Type 'number' has no call signatures.</code></pre>
+            </div>
+            <p>In a terminal, <code>tsc</code> prints the same three lines in its colour format (<code>app.ts:2:3 - error TS2349: ...</code>) with the source line underlined. <code>--pretty false</code> gives the compact form that CI logs and most editor problem lists show. TypeScript 3.5 and earlier (checked on 3.2.4 to 3.5.3) print an older single-line wording for the same code (3.6.5 already prints the new form), and people still paste it from old projects:</p>
+            <div class="code-block" data-out="union-old">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>$ npx -p typescript@3.5 tsc --noEmit --pretty false app.ts
+app.ts(2,3): error TS2349: Cannot invoke an expression whose type lacks a call signature. Type 'number | (() =&gt; void)' has no compatible call signatures.</code></pre>
+            </div>
+            <p>TS2349 means you wrote <code>value()</code>, and TypeScript can't prove that <code>value</code> is a function for every type it might have. The first line never changes. The indented lines under it say <em>which</em> type has no call signature, and that is the only part you need to read to find the cause.</p>
 
-            <h2>Fix 2: possibly-undefined function → optional call</h2>
-            <div class="code-block">
+            <h2>Anatomy of the message: read the indented line</h2>
+            <table>
+                <thead>
+                    <tr><th>Indented line says</th><th>What it means</th><th>Go to</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td><code>Not all constituents of type 'A | B' are callable.</code> then <code>Type 'B' has no call signatures.</code></td><td>The value is a union and member <code>B</code> isn't a function</td><td><a href="#union">Cause 1</a>, or <a href="#hook">Cause 2</a> if it came from destructuring an array</td></tr>
+                    <tr><td><code>Type 'String' has no call signatures.</code> or an object type <code>{ ... }</code></td><td>The value is not a function at all</td><td><a href="#not-a-function">Cause 3</a></td></tr>
+                    <tr><td><code>Type 'Promise&lt;...&gt;' has no call signatures.</code></td><td>An <code>async</code> function's result was used without <code>await</code></td><td><a href="#await">Cause 4</a></td></tr>
+                    <tr><td><code>Type 'typeof ...' has no call signatures.</code> on a call to an import (the terminal output adds <code>Type originates at this import</code>)</td><td><code>import * as x</code> of a package that exports a function</td><td><a href="#namespace-import">Cause 5</a></td></tr>
+                    <tr><td><code>Each member of the union type '...' has signatures, but none of those signatures are compatible with each other.</code></td><td>A method called on <code>string[] | number[]</code> in TypeScript 5.1 or earlier</td><td><a href="#array-union">Cause 6</a></td></tr>
+                </tbody>
+            </table>
+            <p>Note the capital <code>S</code> in <code>'String'</code>. When you call a string, TypeScript reports the <code>String</code> wrapper interface it checks for members, not the primitive type <code>string</code> you declared. Union members are also printed in TypeScript's own order (<code>'number | (() =&gt; void)'</code> above), which may not be the order in your annotation, so search your code for each member separately.</p>
+
+            <h2>Is it really TS2349? The lookalikes</h2>
+            <p>Several call-site mistakes produce a different code. If your error code isn't 2349, you're on the wrong page. Each call below raises one of them on TypeScript 7.1.2, where <code>strict</code> is on by default. TypeScript 5.9.3 reports the first two only with <code>--strict</code> (or <code>strictNullChecks</code>), and 3.9.10 prints <code>TS2531: Object is possibly 'null'.</code> for the second:</p>
+            <div class="code-block" data-code="lookalikes" data-file="app.ts">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
 <pre><code>type Props = { onClick?: () =&gt; void };
 function handle(p: Props) {
-  p.onClick();                   // ❌ might be undefined
-  p.onClick?.();                 // ✅ called only if defined
-}</code></pre>
-            </div>
-
-            <h2>Fix 3: it isn't a function — fix the type or the access</h2>
-            <div class="code-block">
-                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre><code>const api = { send: () =&gt; {} };
-api();                           // ❌ api is an object
-api.send();                      // ✅ call the method</code></pre>
-            </div>
-
-            <h2>Fix 4: overloads — match a signature</h2>
-            <p>If the function is overloaded and your arguments match none of the signatures, the call is reported as not callable. Check the argument count and types against the declared overloads and pass values that fit one.</p>
-
-            <h2>Worked example: a callback from config/JSON</h2>
-            <p>A handler map is loaded or built dynamically and a looked-up entry might not be a function (a typo'd key, a non-function value in the config). Narrow before calling:</p>
-
-            <div class="code-block">
-                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre><code>type Handlers = Record&lt;string, (() =&gt; void) | undefined&gt;;
-const handlers: Handlers = { save: () =&gt; {}, /* delete missing */ };
-
-handlers[action]();              // ❌ TS2349 (entry may be undefined)
-handlers[action]?.();            // ✅ call only if present and callable</code></pre>
-            </div>
-
-            <p>If the map comes from external JSON, type the parsed value (e.g. <code>Record&lt;string, unknown&gt;</code>) and check each entry with <code>typeof === 'function'</code> before calling &mdash; JSON can't actually contain functions, so a "callable from JSON" is usually a design smell worth re-checking.</p>
-
-            <h2>TS2349 in React</h2>
-            <div class="code-block">
-                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
-<pre><code>// 1) optional event-handler prop
-function Modal({ onClose }: { onClose?: () =&gt; void }) {
-  return &lt;button onClick={() =&gt; onClose?.()}&gt;Close&lt;/button&gt;;   // ✅ optional call
+  p.onClick();
 }
-
-// 2) a ref to a child's imperative handle
-const ref = useRef&lt;{ focus: () =&gt; void } | null&gt;(null);
-ref.current.focus();             // ❌ possibly null + call
-ref.current?.focus();            // ✅</code></pre>
+declare const ref: { current: { focus: () =&gt; void } | null };
+ref.current.focus();
+function pad(value: string): string;
+function pad(value: number): string;
+function pad(value: string | number) { return String(value); }
+pad(true);
+class Client { constructor(public url: string) {} }
+const client = Client("https://example.com");
+type Handler = () =&gt; void;
+Handler();
+declare const input: unknown;
+input();</code></pre>
             </div>
-
-            <h2>Common variants of this message</h2>
+            <div class="code-block" data-out="lookalikes">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>$ npx tsc --noEmit --pretty false app.ts
+app.ts(3,3): error TS2722: Cannot invoke an object which is possibly 'undefined'.
+app.ts(6,1): error TS18047: 'ref.current' is possibly 'null'.
+app.ts(10,5): error TS2769: No overload matches this call.
+  The last overload gave the following error.
+    Argument of type 'boolean' is not assignable to parameter of type 'number'.
+app.ts(12,16): error TS2348: Value of type 'typeof Client' is not callable. Did you mean to include 'new'?
+app.ts(14,1): error TS2693: 'Handler' only refers to a type, but is being used as a value here.
+app.ts(16,1): error TS18046: 'input' is of type 'unknown'.</code></pre>
+            </div>
             <table>
                 <thead>
-                    <tr><th>Variant</th><th>Meaning</th><th>Fix</th></tr>
+                    <tr><th>Code</th><th>Cause</th><th>Fix</th></tr>
                 </thead>
                 <tbody>
-                    <tr><td><code>Not all constituents ... are callable</code></td><td>union with a non-function member</td><td>narrow with <code>typeof</code></td></tr>
-                    <tr><td><code>Type 'X' has no call signatures</code></td><td>value isn't a function</td><td>call a method / fix the value</td></tr>
-                    <tr><td>type includes <code>undefined</code></td><td>optional callback</td><td><code>fn?.()</code></td></tr>
-                    <tr><td><code>No overload matches this call</code></td><td>args fit no overload</td><td>match a declared signature</td></tr>
-                    <tr><td>calling a namespace/type</td><td>used a type/namespace as a value</td><td>reference the actual function</td></tr>
+                    <tr><td>TS2722</td><td>The function itself may be <code>undefined</code> (an optional prop or a missing map entry)</td><td><code>p.onClick?.()</code></td></tr>
+                    <tr><td>TS18047 / TS18048</td><td>The object holding the method may be <code>null</code> / <code>undefined</code>, such as a React ref</td><td><code>ref.current?.focus()</code>, see <a href="ts18048-value-possibly-undefined.html">TS18048</a></td></tr>
+                    <tr><td>TS2769</td><td>The function is callable, but the arguments fit none of its overloads</td><td>See <a href="ts2769-no-overload-matches-this-call.html">TS2769: No overload matches this call</a></td></tr>
+                    <tr><td>TS2348</td><td>A class called without <code>new</code></td><td><code>new Client(...)</code></td></tr>
+                    <tr><td>TS2693</td><td>A type name used as a value</td><td>Call a function that has that type</td></tr>
+                    <tr><td>TS18046</td><td>The value is <code>unknown</code></td><td>Check <code>typeof input === "function"</code> first</td></tr>
                 </tbody>
             </table>
+            <p>An earlier version of this page, and at least one top-ranking result, list the optional-callback case under TS2349. In every version checked for this page (3.3.4000, 3.9.10, 5.9.3, 7.0.2 and 7.1.2), the optional call and the overload mismatch were not TS2349. Without <code>strictNullChecks</code> the optional call compiles cleanly and fails at runtime instead.</p>
+
+            <h2 id="union">Cause 1: a union with a non-function member</h2>
+            <p>This is the case in the exact-string example. The fix is to narrow: inside an <code>if (typeof task === "function")</code> block, TypeScript removes <code>number</code> from the union, so the call is checked against <code>() =&gt; void</code>.</p>
+            <div class="code-block" data-code="union-fix" data-file="app.ts">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>function run(task: (() =&gt; void) | number) {
+  if (typeof task === "function") {
+    task();
+  } else {
+    console.log(`task is the number ${task}`);
+  }
+}</code></pre>
+            </div>
+            <div class="code-block" data-out="union-fix">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>$ npx tsc --noEmit app.ts &amp;&amp; echo "no errors"
+no errors</code></pre>
+            </div>
+            <p><strong>Why it sometimes doesn't reproduce.</strong> The same union on a local variable that you assign a function to compiles without an error, because the assignment narrows the variable for the lines that follow. That's why a minimal example often "works" while the real code doesn't: the real value is a parameter, a property or a function's return value, which nothing has narrowed.</p>
+            <div class="code-block" data-code="union-narrowed" data-file="app.ts">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>let task: (() =&gt; void) | number = () =&gt; {};
+task();</code></pre>
+            </div>
+            <div class="code-block" data-out="union-narrowed">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>$ npx tsc --noEmit app.ts &amp;&amp; echo "no errors"
+no errors</code></pre>
+            </div>
+            <p>If the non-function member should never be there, fix the type at its source instead of narrowing at every call. A union like this often means two different things share one field.</p>
+
+            <h2 id="hook">Cause 2: a custom hook returns an array, not a tuple</h2>
+            <p>This is a common TS2349 in React code, and none of the top three search results for the error covered it in December 2026. A custom hook ends with <code>return [value, setValue]</code>, and calling the destructured setter fails. The hook below is plain TypeScript, so you can reproduce it without React:</p>
+            <div class="code-block" data-code="hook" data-file="app.ts">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>function useToggle(initial: boolean) {
+  let on = initial;
+  const setOn = (value: boolean) =&gt; { on = value; };
+  return [on, setOn];
+}
+const [on, setOn] = useToggle(false);
+setOn(true);</code></pre>
+            </div>
+            <div class="code-block" data-out="hook">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>$ npx tsc --noEmit --pretty false app.ts
+app.ts(7,1): error TS2349: This expression is not callable.
+  Not all constituents of type 'boolean | ((value: boolean) =&gt; void)' are callable.
+    Type 'false' has no call signatures.</code></pre>
+            </div>
+            <p>An array literal is inferred as an array, with one element type for every position. Emitting the declaration shows the type the hook really returns:</p>
+            <div class="code-block" data-out="hook-dts">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>$ npx tsc --declaration --emitDeclarationOnly --noCheck app.ts &amp;&amp; cat app.d.ts
+declare function useToggle(initial: boolean): (boolean | ((value: boolean) =&gt; void))[];
+declare const [on, setOn]: (boolean | ((value: boolean) =&gt; void))[];</code></pre>
+            </div>
+            <p>So <code>setOn</code> is <code>boolean | ((value: boolean) =&gt; void)</code>. The error names <code>'false'</code>, not <code>'boolean'</code>, because <code>boolean</code> is itself the union <code>true | false</code>, and TypeScript reports one member it can't call. React's own <code>useState</code> doesn't have this problem because it declares a tuple return type (<code>[S, Dispatch&lt;SetStateAction&lt;S&gt;&gt;]</code> in <code>@types/react</code> 19.3.4). Do the same: add <code>as const</code> to the return, or write the tuple type.</p>
+            <div class="code-block" data-code="hook-fix" data-file="app.ts">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>function useToggle(initial: boolean) {
+  let on = initial;
+  const setOn = (value: boolean) =&gt; { on = value; };
+  return [on, setOn] as const;
+}
+const [on, setOn] = useToggle(false);
+setOn(true);</code></pre>
+            </div>
+            <div class="code-block" data-out="hook-fix">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>$ npx tsc --noEmit app.ts &amp;&amp; echo "no errors"
+no errors</code></pre>
+            </div>
+            <p>With <code>as const</code> the return type becomes <code>readonly [boolean, (value: boolean) =&gt; void]</code>. If you'd rather not have <code>readonly</code>, annotate the function instead: <code>function useToggle(initial: boolean): [boolean, (value: boolean) =&gt; void]</code>.</p>
+
+            <h2 id="not-a-function">Cause 3: the value isn't a function at all</h2>
+            <p>When the indented line names a single type that isn't a union, the value has no call signature at all. Usually a property or the object that holds a method has been called:</p>
+            <div class="code-block" data-code="object" data-file="app.ts">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>const user = { name: "Ada", greet: () =&gt; "hi" };
+user.name();
+user();</code></pre>
+            </div>
+            <div class="code-block" data-out="object">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>$ npx tsc --noEmit --pretty false app.ts
+app.ts(2,6): error TS2349: This expression is not callable.
+  Type 'String' has no call signatures.
+app.ts(3,1): error TS2349: This expression is not callable.
+  Type '{ name: string; greet: () =&gt; string; }' has no call signatures.</code></pre>
+            </div>
+            <p>Drop the parentheses to read a property (<code>user.name</code>), or call the method you meant (<code>user.greet()</code>). If the value came from <code>JSON.parse</code> or an API, remember that JSON can't carry functions at all. A field typed as a function on parsed data is a wrong type, not a missing check. Without TypeScript, the same mistake is the runtime <a href="uncaught-typeerror-x-is-not-a-function.html">TypeError: x is not a function</a>.</p>
+
+            <h2 id="await">Cause 4: a Promise you forgot to await</h2>
+            <p>An <code>async</code> function always returns a <code>Promise</code>. If it resolves to a function and you call the result without <code>await</code>, you are calling the Promise:</p>
+            <div class="code-block" data-code="await" data-file="app.ts">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>async function loadHandler() {
+  return () =&gt; "loaded";
+}
+async function main() {
+  const handler = loadHandler();
+  handler();
+}</code></pre>
+            </div>
+            <div class="code-block" data-out="await">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>$ npx tsc --noEmit --pretty false app.ts
+app.ts(6,3): error TS2349: This expression is not callable.
+  Type 'Promise&lt;() =&gt; string&gt;' has no call signatures.</code></pre>
+            </div>
+            <p>The colour output in a terminal adds a hint that the compact form leaves out. This is the same file with the default terminal output, colours removed:</p>
+            <div class="code-block" data-out="await-pretty">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>$ npx tsc --noEmit --pretty app.ts
+app.ts:6:3 - error TS2349: This expression is not callable.
+  Type 'Promise&lt;() =&gt; string&gt;' has no call signatures.
+
+6   handler();
+    ~~~~~~~
+
+  app.ts:6:3 - Did you forget to use 'await'?
+    6   handler();
+        ~~~~~~~
+
+
+Found 1 error in app.ts:6</code></pre>
+            </div>
+            <p>The hint is the related-information part of the diagnostic. CI logs and other non-terminal output use the compact form and don't print it, so if a CI log shows <code>Type 'Promise&lt;...&gt;' has no call signatures</code>, look for the missing <code>await</code> yourself. The fix is <code>const handler = await loadHandler();</code>.</p>
+
+            <h2 id="namespace-import">Cause 5: <code>import * as x</code> of a package that exports a function</h2>
+            <p>Packages such as Express export a single function with CommonJS <code>module.exports</code>. A namespace import of them is an object, so calling it is an error. With <code>express@5.3.0</code> and <code>@types/express@5.0.6</code> installed, this is the terminal output (colours removed):</p>
+            <div class="code-block" data-code="express" data-file="app.ts" data-env="express">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>import * as express from "express";
+const app = express();
+app.listen(3000);</code></pre>
+            </div>
+            <div class="code-block" data-out="express">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>$ npx tsc --noEmit --pretty app.ts
+app.ts:2:13 - error TS2349: This expression is not callable.
+  Type 'typeof e' has no call signatures.
+
+2 const app = express();
+              ~~~~~~~
+
+  app.ts:1:1 - Type originates at this import. A namespace-style import cannot be called or constructed, and will cause a failure at runtime. Consider using a default import or import require here instead.
+    1 import * as express from "express";
+      ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+
+Found 1 error in app.ts:2</code></pre>
+            </div>
+            <p><code>'typeof e'</code> is the name of the function inside <code>@types/express</code>, not your variable, so it won't match anything in your code. The second note, which says what to do, is again only in the terminal form. The compact form in CI shows just the first two lines.</p>
+            <p>TypeScript isn't being strict for its own sake. Under real ES module semantics, a namespace import is always a module namespace object and is never callable. Run the same two lines as a Node.js ES module (Node.js 22.24.0) and it crashes:</p>
+            <div class="code-block" data-code="express-run" data-file="run.mjs" data-env="express">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>import * as express from "express";
+const app = express();</code></pre>
+            </div>
+            <div class="code-block" data-out="express-run">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>$ node run.mjs 2&gt;&amp;1 | grep TypeError
+TypeError: express is not a function</code></pre>
+            </div>
+            <p>The fix is a default import, <code>import express from "express";</code>, which compiles cleanly. <strong>Why it appears after an upgrade:</strong> TypeScript only reports this when <code>esModuleInterop</code> is on. TypeScript 5.9.3 compiles the namespace call without an error unless you pass <code>--esModuleInterop</code>. From TypeScript 6.0 the flag is on by default (6.0.3 reports the error with no flags), and in 7.x it can't be turned off: <code>--esModuleInterop false</code> fails with <code>error TS5108: Option 'esModuleInterop=false' has been removed. Please remove it from your configuration.</code> Old code that called a namespace import starts failing on the upgrade. The fix is the default import, not a flag.</p>
+
+            <h2 id="array-union">Cause 6: methods on a union of arrays (TypeScript 5.1 and earlier)</h2>
+            <p>Calling a generic array method such as <code>filter</code> or <code>map</code> on a value typed <code>string[] | number[]</code> raised TS2349 up to TypeScript 5.1, because each array type has its own generic overloads and TypeScript couldn't combine them. Under <code>--strict</code> it also raises <a href="ts7006-parameter-implicitly-has-an-any-type.html">TS7006</a> for the callback parameter, which loses its contextual type:</p>
+            <div class="code-block" data-code="array-union" data-file="app.ts">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>function nonEmpty(ids: string[] | number[]) {
+  return ids.filter((id) =&gt; id !== "");
+}</code></pre>
+            </div>
+            <div class="code-block" data-out="array-union">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>$ npx -p typescript@5.1 tsc --noEmit --strict --pretty false app.ts
+app.ts(2,14): error TS2349: This expression is not callable.
+  Each member of the union type '{ &lt;S extends string&gt;(predicate: (value: string, index: number, array: string[]) =&gt; value is S, thisArg?: any): S[]; (predicate: (value: string, index: number, array: string[]) =&gt; unknown, thisArg?: any): string[]; } | { ...; }' has signatures, but none of those signatures are compatible with each other.
+app.ts(2,22): error TS7006: Parameter 'id' implicitly has an 'any' type.</code></pre>
+            </div>
+            <p>TypeScript 5.2 treats a union of arrays as one array of the union, so the same file compiles from 5.2 on (also checked on 7.1.2):</p>
+            <div class="code-block" data-out="array-union-52">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>$ npx -p typescript@5.2 tsc --noEmit --strict app.ts &amp;&amp; echo "no errors"
+no errors</code></pre>
+            </div>
+            <p>If you're stuck on 5.1 or earlier, type the parameter as <code>(string | number)[]</code>. That says the same thing and compiles on every version. The second line of this variant is long and quotes both <code>filter</code> overload sets, and the first line is the same TS2349 text, which is why searching the full message rarely finds this explanation.</p>
+
+            <h2>Why not cast it away?</h2>
+            <p><code>(task as any)()</code>, <code>(task as Function)()</code> and <code>// @ts-ignore</code> all make the error go away and keep the bug. In every cause on this page the value really can be a non-function at runtime: the number, the boolean in the hook array, the Promise, the namespace object. The cast only moves the failure from compile time to a <code>TypeError</code> in production. Narrow, await, fix the import or fix the return type instead.</p>
 
             <h2>Debugging checklist</h2>
             <ul style="list-style:none;padding-left:0;">
-                <li>&#10003; Read the last line &mdash; which member/type "has no call signatures"?</li>
-                <li>&#10003; Union? Narrow with <code>typeof x === 'function'</code> before calling</li>
-                <li>&#10003; Optional function (<code>| undefined</code>)? Call with <code>fn?.()</code></li>
-                <li>&#10003; Whole type not callable? It isn't a function &mdash; call a method or fix the value</li>
-                <li>&#10003; Overloaded? Match the argument count/types to one signature</li>
-                <li>&#10003; React handler/ref? Optional-call it (<code>onClose?.()</code>, <code>ref.current?.()</code>)</li>
-                <li>&#10003; This prevents the runtime <code>x is not a function</code> &mdash; fix the type, don't cast blindly</li>
+                <li>&#10003; Confirm the code is <code>TS2349</code>. TS2722, TS18047, TS2769, TS2348 and TS2693 are different errors (table above)</li>
+                <li>&#10003; Read the indented line: which type "has no call signatures"?</li>
+                <li>&#10003; A union? Narrow with <code>typeof x === "function"</code>, or fix the type at its source</li>
+                <li>&#10003; Destructured from a custom hook? Return the array <code>as const</code> or declare a tuple</li>
+                <li>&#10003; <code>Promise&lt;...&gt;</code>? Add the missing <code>await</code></li>
+                <li>&#10003; <code>typeof x</code> plus "Type originates at this import"? Change <code>import * as x</code> to <code>import x</code></li>
+                <li>&#10003; <code>Each member of the union type ...</code>? Upgrade to TypeScript 5.2+ or type the array as <code>(A | B)[]</code></li>
+                <li>&#10003; Can't reproduce in a small file? Check whether your small file narrowed the value by assignment</li>
+                <li>&#10003; Don't cast to <code>any</code> or <code>Function</code>: the runtime value really can be a non-function</li>
             </ul>
 
             <section class="faq-section">
                 <h2>Frequently Asked Questions</h2>
                 <details>
-                    <summary>What does "Type X has no call signatures" mean?</summary>
-                    <p>It means the value isn't a function type at all &mdash; you tried to call an object, number, or string. The companion message 'not all constituents ... are callable' means it's a union where only some members are functions. Both are TS2349 variants; the first means fix the value, the second means narrow.</p>
+                    <summary>What does "Not all constituents of type ... are callable" mean?</summary>
+                    <p>The value's type is a union and at least one member of it is not a function. The third line names that member, for example "Type 'number' has no call signatures." Narrow the union with typeof value === "function" before the call, or fix the code that produced the union.</p>
                 </details>
                 <details>
-                    <summary>How do I call an optional callback safely?</summary>
-                    <p>Use optional call syntax: <code>fn?.()</code>. It calls <code>fn</code> only when it is not null/undefined and is a no-op otherwise. This is the cleanest fix for a callback typed <code>(() =&gt; void) | undefined</code>, such as an optional React prop <code>onClick?</code>.</p>
+                    <summary>Why does the same code compile in one place and raise TS2349 in another?</summary>
+                    <p>Narrowing. let task: (() =&gt; void) | number = () =&gt; {}; task(); compiles, because the assignment narrows task to the function type for the code that follows. A parameter, a property or a value returned from another function with the same union type is not narrowed, so calling it raises TS2349.</p>
                 </details>
                 <details>
-                    <summary>Why does narrowing with typeof fix it?</summary>
-                    <p>On a union like <code>(() =&gt; void) | number</code>, TypeScript can't call it because <code>number</code> has no call signature. <code>if (typeof fn === 'function')</code> narrows the union to just the callable member inside the block, so the call is allowed and type-checked.</p>
+                    <summary>Why does calling the setter from my custom React hook raise TS2349?</summary>
+                    <p>A hook that ends with return [value, setValue] returns an array, not a tuple. TypeScript infers one element type for every position, such as (boolean | ((value: boolean) =&gt; void))[], so the destructured setter might be a boolean. Write return [value, setValue] as const, or declare a tuple return type.</p>
                 </details>
                 <details>
-                    <summary>Does this prevent the runtime 'x is not a function'?</summary>
-                    <p>Yes. TS2349 is the compile-time guard against <code>TypeError: x is not a function</code>. Fixing it properly &mdash; narrowing or correcting the type rather than casting &mdash; stops that runtime crash from shipping.</p>
+                    <summary>Why does import * as express from "express" give "This expression is not callable"?</summary>
+                    <p>A namespace import is always a module namespace object, never a function, so calling it fails at runtime with TypeError: express is not a function. TypeScript reports TS2349 when esModuleInterop is on, which is the default from TypeScript 6.0 and always on in 7.x. Use a default import: import express from "express".</p>
                 </details>
                 <details>
-                    <summary>Why does an overloaded function report not callable?</summary>
-                    <p>If your arguments match none of the declared overload signatures, TypeScript reports the call as not callable / 'no overload matches this call'. Compare the argument count and types to each overload and pass values that fit one of them.</p>
+                    <summary>Is "Cannot invoke an expression whose type lacks a call signature" the same error?</summary>
+                    <p>Yes. It is the TS2349 wording up to TypeScript 3.5 (checked on 3.5.3). From 3.6 (checked on 3.6.5) the same code prints "This expression is not callable." with the reason on indented lines below. The causes and fixes are the same.</p>
+                </details>
+                <details>
+                    <summary>Does calling an optional callback raise TS2349?</summary>
+                    <p>No. Under strictNullChecks, calling a value that may be undefined raises TS2722 "Cannot invoke an object which is possibly 'undefined'." A method on a possibly-null object raises TS18047, and arguments that fit no overload raise TS2769. The fix for an optional callback is the optional call fn?.().</p>
                 </details>
                 <details>
                     <summary>Is casting to any or Function a good fix?</summary>
-                    <p>No &mdash; <code>(fn as any)()</code> or the <code>Function</code> type both disable argument and return-type checking, so a genuine 'not a function' bug survives to runtime. Narrow the union or give the value a proper callable type instead; cast only after you've verified at runtime that it's callable.</p>
+                    <p>No. (fn as any)() and the Function type both turn off argument and return-type checking, so a real "is not a function" bug survives to runtime. Narrow the union, add the missing await, or fix the import or the return type instead. Cast only after a runtime check has proved the value is callable.</p>
                 </details>
             </section>
 
             <h2>References</h2>
             <ul>
-                <li><a href="https://www.typescriptlang.org/docs/handbook/2/functions.html" target="_blank" rel="noopener">More on Functions</a> (TypeScript Handbook)</li>
-                <li><a href="https://www.typescriptlang.org/docs/handbook/2/narrowing.html" target="_blank" rel="noopener">Narrowing</a> (TypeScript Handbook)</li>
+                <li><a href="https://www.typescriptlang.org/docs/handbook/2/narrowing.html#typeof-type-guards" target="_blank" rel="noopener">Narrowing: typeof type guards</a> (TypeScript Handbook)</li>
+                <li><a href="https://www.typescriptlang.org/docs/handbook/modules/appendices/esm-cjs-interop.html" target="_blank" rel="noopener">Modules: ESM/CJS Interoperability</a> (TypeScript Handbook)</li>
+                <li><a href="https://www.typescriptlang.org/tsconfig/esModuleInterop.html" target="_blank" rel="noopener">TSConfig option: esModuleInterop</a> (TypeScript)</li>
+                <li><a href="https://devblogs.microsoft.com/typescript/announcing-typescript-5-2/#easier-method-usage-for-unions-of-arrays" target="_blank" rel="noopener">Announcing TypeScript 5.2: Easier Method Usage for Unions of Arrays</a> (TypeScript team blog)</li>
             </ul>
 
             <div class="tool-cta">
@@ -288,9 +498,11 @@ ref.current?.focus();            // ✅</code></pre>
         <section class="related-tools">
             <h2>Related Errors</h2>
             <ul>
+                <li><a href="ts2769-no-overload-matches-this-call.html">TS2769: No overload matches this call</a> &mdash; callable, but the arguments fit no overload</li>
+                <li><a href="ts18048-value-possibly-undefined.html">TS18048: 'x' is possibly 'undefined'</a> &mdash; the possibly-undefined family that TS2722 belongs to</li>
+                <li><a href="uncaught-typeerror-x-is-not-a-function.html">Uncaught TypeError: X is not a function</a> &mdash; the runtime crash TS2349 prevents</li>
                 <li><a href="ts2345-argument-not-assignable.html">TS2345: Argument is not assignable to parameter</a></li>
                 <li><a href="ts2339-property-does-not-exist.html">TS2339: Property does not exist on type</a></li>
-                <li><a href="cannot-read-properties-of-null.html">TypeError: Cannot read properties of undefined</a> &mdash; the runtime crash family</li>
                 <li><a href="../errors.html">&larr; All error references</a></li>
             </ul>
         </section>
