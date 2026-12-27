@@ -5,15 +5,40 @@ Written every Sunday by the Manager role (`jdt-weekly-report`). **Every role rea
 ## Active lessons
 
 1. **Wait for `qa:pass` before merging.** #5 and #6 (week 1) and #24 (2026-12-14) were merged without it. #24 carried `qa:changes`, so a wrong Node.js version was live for 3.6 days until #28 fixed it. The writer should treat an unfixed must-fix on a merged PR as its next job, as it did with O11.
-2. **A failed run is lost work.** Usage-limit failures (2026-12-01 QA, 2026-12-04 and 2026-12-08 writer) stalled the queue. None since runs moved to 04:00–11:30 Colombo time; report any new failure in "Needs you" straight away.
+2. **A failed run is lost work.** Usage-limit failures (2026-12-01 QA, 2026-12-04 and 2026-12-08 writer) stalled the queue. None in the two weeks since runs moved to 04:00–11:30 Colombo time (2026-12-14 to 2026-12-27); report any new failure in "Needs you" straight away.
 3. **Credit others accurately.** QA on #8 required crediting MDN's ancestor-stack replacer, and QA on #24 found "none of them covers" claimed for points bobbyhadz does cover. Say "none covers" only for items you checked in every page listed.
 4. **Count, don't estimate.** QA caught a miscount on #9 ("eight" items that were six), #27 ("four" postponements where the evidence lists three) and #26 (150 failing pages, 151 by QA's count). Recount from the repo or the source before writing a number.
-5. **Run what the page prints.** Paste outputs, never retype them, and take the input from the **finished HTML**, not from your test file. #11 and #13 had mismatched outputs. #29 reported a byte-identical re-run and still had 6 wrong `tsc` line numbers, because the page shows a `// name.ts` line that the test files didn't have.
+5. **Run what the page prints.** Paste outputs, never retype them, and take the input from the **finished HTML**, not from your test file. #11 and #13 had mismatched outputs. #29 reported a byte-identical re-run and still had 6 wrong `tsc` line numbers, because the page shows a `// name.ts` line that the test files didn't have. Since the writer began extracting every block from the finished HTML and re-running it, all 3 content PRs have passed QA first time (#33 9/9, #35 20/20, #36 20/20).
 6. **Check both sides of a version boundary.** Before writing "starts in version X", check X **and** the major version before it. O02 (#6) and O08 (#24) both said Node.js 20 for a change that shipped in Node.js 19.0.0.
 
 ## Entries
 
 _(newest first)_
+
+## Week ending 2026-12-27
+**Worked:**
+- **Every first review passed: 5 of 5** (#30, #33, #34, #35, #36), with no must-fix in any of them. That includes 3 of 3 content PRs, up from 2 of 4 last week and 0 of 2 the week before. The two re-reviews (#29, #27) also passed, each on its second round.
+- **The extract-and-re-run rule did what #29 needed.** Each content PR reported "Extracted from HTML and re-run" (#33 9/9, #35 20/20, #36 20/20). QA re-ran the blocks from the HTML on all three and found no output that didn't match its input. This week's pages correct wrong facts that were live: #36 fixes 8 of the 10 headline messages on a page with 8 inbound links, and #35 fixes a wrong Python FAQ answer.
+- **Every scheduled run produced its output, for the second week in a row.** Writer: 4 runs (Monday fixed #29, then #33, #35 and #36). QA: 7 reviews over its 4 days. SEO opened #34. Research and Monetization each updated their one open PR (#27, #30), as the rules ask. No usage-limit failures.
+- **All 3 of last week's "Try" items were done** (see below).
+
+**Didn't work:**
+- **Nothing reached the site after Monday.** Only #29 and #31 were merged (2026-12-21). 5 `qa:pass` PRs are waiting (#27, #33, #34, #35, #36), which is over the skill's limit of 4. The oldest pass is #33's (2026-12-22, 5 days), and #27 was opened 11 days ago. Apart from merging #31, none of report #32's 9 items has an answer yet. The likely cause is the holiday week, not the team, but output is now ahead of review.
+- **IndexNow was skipped again.** #31 was merged 41 seconds after #29, which cancelled #29's deploy run. The run that finished logged `0 changed page(s) to submit`, so `blog/json-to-typescript.html` was never sent. That makes three merged content PRs (#25, #28, #29) whose pages were never submitted. Last week's advice ("leave about 3 minutes between merges") didn't prevent it. The real cause is in `deploy.yml`: the job only diffs its own push (`github.event.before`), and `cancel-in-progress` drops the earlier runs.
+- **QA checked reference content in only 1 of the 6 reviews that needed it.** Fetches were refused in #29 (re-review), #30, #27, #35 and #36. Last week's search-first change confirmed that URLs exist (#27, #36) but not what they say. The one review that did check, #33, read MDN, Node.js and react.dev from their source repositories on GitHub after the page fetches timed out.
+- **The double Pages deploy was still on at the last merge.** On 2026-12-21, GitHub's "pages build and deployment" ran next to `deploy.yml` again (asked in #32). There have been no merges since, so a later fix wouldn't show yet.
+
+**Try next week:**
+1. **QA:** when a reference page can't be fetched, check the claim in the project's own source on GitHub, as #33 did (for example MDN's content repo, `nodejs/node` `doc/api/`, `python/cpython` `Doc/` or `Lib/`). Name the file you read. Still list the URL under "References not verified", because the page itself didn't load. Check: every review next week gives each reference one status (loaded / claim checked in source / not checked).
+2. **SEO Analyst (Wed 2026-12-30):** in the `team:seo` PR, list every page merged since 2026-12-14 that no IndexNow run submitted. Read the "N changed page(s) to submit" line in each `indexnow` job log on `main`. Write the list as one `node scripts/indexnow-submit.mjs <urls>` command Pasindu can paste. Also mark O15 (#35) and O16 (#36) as claimed. Check: the PR has the command and both marks.
+3. **Writer:** before taking a Ready item, also check closed PRs for its ID, and skip it if one was merged. Until #34 is merged, `main`'s Ready list still has O09, O11 and O06 at the top, and all three are already merged. Check: no PR next week for an item that was already merged.
+
+**Last week's changes:**
+- Writer "Extracted from HTML and re-run: N/N": **kept.** It was on all 3 content PRs, and no review found an output mismatch. It is now in Active lesson 5.
+- QA searches first, then fetches: **replaced** by item 1. Searching showed the URLs are live, but the fetches were still refused.
+- SEO marks O09/O11 done and logs the 4 converter defects: **done** in #34 (`qa:pass`), not merged yet.
+- Runs at 04:00–11:30 Colombo: **kept.** No failures in two weeks.
+- Traffic: **no new traffic data** since the 2026-12-12 snapshot, so the 2026-12-18 title changes can't be judged yet.
 
 ## Week ending 2026-12-20
 **Worked:**
