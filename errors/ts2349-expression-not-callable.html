@@ -46,7 +46,7 @@
   "description": "TypeScript raises TS2349 when you call a value whose type has no call signature for every possible type. The indented line under the error names the cause. Real tsc 7.1.2 output for unions, custom hooks that return arrays, a missing await, namespace imports and unions of arrays, plus the lookalike errors that are not TS2349.",
   "author": { "@type": "Person", "name": "Pasindu Ishan", "url": "https://jsondevtools.org/about.html" },
   "datePublished": "2026-06-28",
-  "dateModified": "2026-12-28",
+  "dateModified": "2026-12-29",
   "image": "https://jsondevtools.org/og-image.png",
   "publisher": { "@type": "Organization", "name": "JSON Dev Tools", "url": "https://jsondevtools.org/" }
 }
@@ -102,6 +102,14 @@
       "acceptedAnswer": {
         "@type": "Answer",
         "text": "No. Under strictNullChecks, calling a value that may be undefined raises TS2722 \"Cannot invoke an object which is possibly 'undefined'.\" A method on a possibly-null object raises TS18047, and arguments that fit no overload raise TS2769. The fix for an optional callback is the optional call fn?.()."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What does \"Did you forget to use 'await'?\" mean?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "TypeScript adds that hint under TS2349 when the value you called is a Promise, usually the result of an async function called without await. The terminal output prints it below the error. The compact output (--pretty false, and the default when the output is piped, as in most CI logs) leaves it out and shows only \"Type 'Promise<...>' has no call signatures.\" Add await where the Promise was created: const handler = await loadHandler();"
       }
     },
     {
@@ -178,6 +186,7 @@ app.ts(2,3): error TS2349: Cannot invoke an expression whose type lacks a call s
                 <tbody>
                     <tr><td><code>Not all constituents of type 'A | B' are callable.</code> then <code>Type 'B' has no call signatures.</code></td><td>The value is a union and member <code>B</code> isn't a function</td><td><a href="#union">Cause 1</a>, or <a href="#hook">Cause 2</a> if it came from destructuring an array</td></tr>
                     <tr><td><code>Type 'String' has no call signatures.</code> or an object type <code>{ ... }</code></td><td>The value is not a function at all</td><td><a href="#not-a-function">Cause 3</a></td></tr>
+                    <tr><td><code>Type '{}' has no call signatures.</code></td><td>The value is <code>unknown</code> and <code>strictNullChecks</code> is off, or the value is typed <code>{}</code></td><td><a href="#not-a-function">Cause 3</a>: narrow with <code>typeof x === "function"</code></td></tr>
                     <tr><td><code>Type 'Promise&lt;...&gt;' has no call signatures.</code></td><td>An <code>async</code> function's result was used without <code>await</code></td><td><a href="#await">Cause 4</a></td></tr>
                     <tr><td><code>Type 'typeof ...' has no call signatures.</code> on a call to an import (the terminal output adds <code>Type originates at this import</code>)</td><td><code>import * as x</code> of a package that exports a function</td><td><a href="#namespace-import">Cause 5</a></td></tr>
                     <tr><td><code>Each member of the union type '...' has signatures, but none of those signatures are compatible with each other.</code></td><td>A method called on <code>string[] | number[]</code> in TypeScript 5.1 or earlier</td><td><a href="#array-union">Cause 6</a></td></tr>
@@ -186,7 +195,7 @@ app.ts(2,3): error TS2349: Cannot invoke an expression whose type lacks a call s
             <p>Note the capital <code>S</code> in <code>'String'</code>. When you call a string, TypeScript reports the <code>String</code> wrapper interface it checks for members, not the primitive type <code>string</code> you declared. Union members are also printed in TypeScript's own order (<code>'number | (() =&gt; void)'</code> above), which may not be the order in your annotation, so search your code for each member separately.</p>
 
             <h2>Is it really TS2349? The lookalikes</h2>
-            <p>Several call-site mistakes produce a different code. If your error code isn't 2349, you're on the wrong page. Each call below raises one of them on TypeScript 7.1.2, where <code>strict</code> is on by default. TypeScript 5.9.3 reports the first two only with <code>--strict</code> (or <code>strictNullChecks</code>), and 3.9.10 prints <code>TS2531: Object is possibly 'null'.</code> for the second:</p>
+            <p>Several call-site mistakes produce a different code. If your error code isn't 2349, you're on the wrong page. Each call below raises one of them on TypeScript 7.1.2, where <code>strict</code> is on by default (it is also on by default in 6.0.3, and off in 5.9.3). Three of them depend on <code>strictNullChecks</code>: the first two and the last. Without it (5.9.3 with no flags, or <code>--strictNullChecks false</code> on 7.1.2) the first two compile, and the last call, on an <code>unknown</code> value, <strong>is</strong> TS2349 with the indented line <code>Type '{}' has no call signatures.</code> (see <a href="#not-a-function">Cause 3</a>). Older compilers word two of them differently: 3.9.10 with <code>--strict</code> prints <code>TS2531: Object is possibly 'null'.</code> for the second and <code>TS2571: Object is of type 'unknown'.</code> for the last, and 3.3.4000 prints TS2571 for the last with or without <code>--strict</code>:</p>
             <div class="code-block" data-code="lookalikes" data-file="app.ts">
                 <button class="copy-code-btn" aria-label="Copy code">Copy</button>
 <pre><code>type Props = { onClick?: () =&gt; void };
@@ -228,7 +237,7 @@ app.ts(16,1): error TS18046: 'input' is of type 'unknown'.</code></pre>
                     <tr><td>TS2769</td><td>The function is callable, but the arguments fit none of its overloads</td><td>See <a href="ts2769-no-overload-matches-this-call.html">TS2769: No overload matches this call</a></td></tr>
                     <tr><td>TS2348</td><td>A class called without <code>new</code></td><td><code>new Client(...)</code></td></tr>
                     <tr><td>TS2693</td><td>A type name used as a value</td><td>Call a function that has that type</td></tr>
-                    <tr><td>TS18046</td><td>The value is <code>unknown</code></td><td>Check <code>typeof input === "function"</code> first</td></tr>
+                    <tr><td>TS18046 (TS2571 on 3.9.10 and 3.3.4000)</td><td>The value is <code>unknown</code>, under <code>strictNullChecks</code>. Without it, the same call is TS2349 <code>Type '{}' has no call signatures.</code></td><td>Check <code>typeof input === "function"</code> first, see <a href="#not-a-function">Cause 3</a></td></tr>
                 </tbody>
             </table>
             <p>An earlier version of this page, and at least one top-ranking result, list the optional-callback case under TS2349. In every version checked for this page (3.3.4000, 3.9.10, 5.9.3, 7.0.2 and 7.1.2), the optional call and the overload mismatch were not TS2349. Without <code>strictNullChecks</code> the optional call compiles cleanly and fails at runtime instead.</p>
@@ -324,6 +333,31 @@ app.ts(3,1): error TS2349: This expression is not callable.
   Type '{ name: string; greet: () =&gt; string; }' has no call signatures.</code></pre>
             </div>
             <p>Drop the parentheses to read a property (<code>user.name</code>), or call the method you meant (<code>user.greet()</code>). If the value came from <code>JSON.parse</code> or an API, remember that JSON can't carry functions at all. A field typed as a function on parsed data is a wrong type, not a missing check. Without TypeScript, the same mistake is the runtime <a href="uncaught-typeerror-x-is-not-a-function.html">TypeError: x is not a function</a>.</p>
+            <p>If the indented line says <code>Type '{}'</code>, check for an <code>unknown</code> value in a project without <code>strictNullChecks</code>. Under <code>strictNullChecks</code> this call is TS18046 <code>'input' is of type 'unknown'.</code>, but with it off (the default up to 5.9.3, or <code>"strict": false</code> in <code>tsconfig.json</code>), TypeScript reports TS2349 and prints the type as <code>{}</code>. A value typed <code>{}</code> gives the same message with any settings. Save as <code>app.ts</code> and compile:</p>
+            <div class="code-block" data-code="unknown" data-file="app.ts">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>declare const input: unknown;
+input();</code></pre>
+            </div>
+            <div class="code-block" data-out="unknown">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>$ npx tsc --noEmit --pretty false --strictNullChecks false app.ts
+app.ts(2,1): error TS2349: This expression is not callable.
+  Type '{}' has no call signatures.</code></pre>
+            </div>
+            <p>Narrow it before the call. The same check compiles with <code>strictNullChecks</code> on or off:</p>
+            <div class="code-block" data-code="unknown-fix" data-file="app.ts">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>declare const input: unknown;
+if (typeof input === "function") {
+  input();
+}</code></pre>
+            </div>
+            <div class="code-block" data-out="unknown-fix">
+                <button class="copy-code-btn" aria-label="Copy code">Copy</button>
+<pre><code>$ npx tsc --noEmit --strictNullChecks false app.ts &amp;&amp; echo "no errors"
+no errors</code></pre>
+            </div>
 
             <h2 id="await">Cause 4: a Promise you forgot to await</h2>
             <p>An <code>async</code> function always returns a <code>Promise</code>. If it resolves to a function and you call the result without <code>await</code>, you are calling the Promise:</p>
@@ -464,6 +498,10 @@ no errors</code></pre>
                 <details>
                     <summary>Does calling an optional callback raise TS2349?</summary>
                     <p>No. Under strictNullChecks, calling a value that may be undefined raises TS2722 "Cannot invoke an object which is possibly 'undefined'." A method on a possibly-null object raises TS18047, and arguments that fit no overload raise TS2769. The fix for an optional callback is the optional call fn?.().</p>
+                </details>
+                <details>
+                    <summary>What does "Did you forget to use 'await'?" mean?</summary>
+                    <p>TypeScript adds that hint under TS2349 when the value you called is a Promise, usually the result of an async function called without await. The terminal output prints it below the error. The compact output (--pretty false, and the default when the output is piped, as in most CI logs) leaves it out and shows only "Type 'Promise&lt;...&gt;' has no call signatures." Add await where the Promise was created: const handler = await loadHandler();</p>
                 </details>
                 <details>
                     <summary>Is casting to any or Function a good fix?</summary>
